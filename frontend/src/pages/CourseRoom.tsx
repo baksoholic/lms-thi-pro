@@ -1,6 +1,6 @@
 import { useSearchParams, useParams, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, Clock, Lock, Timer, Trophy, ArrowLeft, BookOpenText, ClipboardCheck, ListChecks, Check, X } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Lock, Timer, Trophy, ArrowLeft, BookOpenText, ClipboardCheck, ListChecks, Check, X, FileDown, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GlassCard, GradBadge, ProgressBar, Skeleton, btnPrimary, btnGold, btnGhost, EmptyState } from "@/components/common";
@@ -158,8 +158,33 @@ export default function CourseRoom() {
                   {active.quiz.length > 0 && <TabsTrigger value="kuis" data-testid="tab-kuis" className="gap-1.5 rounded-lg px-3 py-1.5"><ListChecks className="size-4" /> Kuis</TabsTrigger>}
                   {active.assignment && <TabsTrigger value="tugas" data-testid="tab-tugas" className="gap-1.5 rounded-lg px-3 py-1.5"><ClipboardCheck className="size-4" /> Tugas</TabsTrigger>}
                 </TabsList>
-                <TabsContent value="materi" className="mt-4">
+                <TabsContent value="materi" className="mt-4 space-y-5">
                   <div className="whitespace-pre-line text-[15px] leading-relaxed" data-testid="module-content">{active.content || "Belum ada materi tertulis."}</div>
+                  {(active.materials?.length ?? 0) > 0 && (
+                    <div className="rounded-2xl border border-border bg-white/40 p-4 dark:bg-white/5" data-testid="module-materials">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Berkas Modul &amp; Bahan Ajar</p>
+                      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {active.materials!.map((mat) => (
+                          <li key={mat.id}>
+                            <a
+                              href={`/api/courses/${course.id}/modules/${active.id}/materials/${mat.id}`}
+                              download
+                              data-testid={`module-material-download-${mat.id}`}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white/70 px-3.5 py-2.5 text-sm font-semibold transition-colors hover:bg-white dark:bg-white/5 dark:hover:bg-white/10"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <FileText className="size-4 shrink-0 text-brand" />
+                                <span className="truncate">{mat.filename}</span>
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#005929] px-2.5 py-1 text-xs font-semibold text-white">
+                                <FileDown className="size-3.5" /> Unduh
+                              </span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </TabsContent>
                 {active.quiz.length > 0 && <TabsContent value="kuis" className="mt-4"><ModuleQuiz courseId={course.id} module={active} /></TabsContent>}
                 {active.assignment && (

@@ -2,21 +2,21 @@ import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2, Save, ChevronDown, ChevronUp, Loader2, ArrowLeft, Video, UploadCloud } from "lucide-react";
+import { Plus, Trash2, Save, ChevronDown, ChevronUp, Loader2, ArrowLeft, Video, UploadCloud, FileText, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GlassCard, PageHeader, Skeleton, btnPrimary, btnGhost, inputCls } from "@/components/common";
 import { apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import { errMsg, toEmbed } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { UNITS } from "@/lib/types";
-import type { Course, CourseIn, Module, Question } from "@/lib/types";
+import type { Course, CourseIn, Module, ModuleMaterial, Question } from "@/lib/types";
 
 const uid = () => crypto.randomUUID();
 const newQuestion = (type: "mcq" | "essay" = "mcq"): Question => ({
   id: uid(), type, prompt: "", options: type === "mcq" ? ["", ""] : [], correct_index: type === "mcq" ? 0 : null, explanation: "", model_answer: "",
 });
 const newModule = (n: number): Module => ({
-  id: uid(), title: `Pertemuan ${n}`, description: "", video_url: "", content: "", duration_minutes: 20, assignment: null, quiz: [],
+  id: uid(), title: `Pertemuan ${n}`, description: "", video_url: "", content: "", duration_minutes: 20, assignment: null, materials: [], quiz: [],
 });
 const EMPTY: CourseIn = {
   title: "", description: "", category: "Pedagogik", units: [...UNITS], thumbnail: "", passing_grade: 75, max_attempts: 3,
@@ -75,7 +75,20 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
   m: Module; idx: number; total: number; onChange: (m: Module) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void;
 }) {
   const [open, setOpen] = useState(idx === 0);
+  const fileRef = useRef<HTMLInputElement>(null);
   const embed = toEmbed(m.video_url);
+  const uploadMat = useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return apiUpload<ModuleMaterial>("/admin/modules/material", form);
+    },
+    onSuccess: (mat) => {
+      onChange({ ...m, materials: [...(m.materials ?? []), mat] });
+      toast.success(`Berkas "${mat.filename}" diunggah`);
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal mengunggah berkas modul")),
+  });
   return (
     <GlassCard className="p-4" data-testid={`builder-module-${idx}`}>
       <div className="flex items-center gap-2">
@@ -92,7 +105,24 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
         <div className="mt-4 grid gap-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
             <Field label="Judul modul / pertemuan"><input value={m.title} onChange={(e) => onChange({ ...m, title: e.target.value })} className={inputCls} data-testid={`builder-module-${idx}-title`} /></Field>
-            <Field label="Durasi (menit)"><input type="number" min={1} value={m.duration_minutes} onChange={(e) => onChange({ ...m, duration_minutes: Number(e.target.value) || 1 })} className={inputCls} /></Field>
+            <Field label="Durasi (menit)">
+              <input
+                type="number"
+                min={1}
+                value={m.duration_minutes === 0 ? "" : m.duration_minutes}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  onChange({ ...m, duration_minutes: raw === "" ? 0 : Math.max(0, Number(raw) || 0) });
+                }}
+                onBlur={() => {
+                  if (!m.duration_minutes || m.duration_minutes < 1) {
+                    onChange({ ...m, duration_minutes: 1 });
+                  }
+                }}
+                className={inputCls}
+                data-testid={`builder-module-${idx}-duration`}
+              />
+            </Field>
           </div>
           <Field label="Ringkasan"><input value={m.description} onChange={(e) => onChange({ ...m, description: e.target.value })} className={inputCls} /></Field>
           <Field label="Link video (YouTube, Google Drive, atau Vimeo)">
@@ -102,6 +132,68 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
             </div>
           </Field>
           <Field label="Materi tertulis"><textarea rows={5} value={m.content} onChange={(e) => onChange({ ...m, content: e.target.value })} className={inputCls} data-testid={`builder-module-${idx}-content`} /></Field>
+
+          <div className="rounded-xl border border-border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold">Berkas Modul (Unduhan Peserta)</p>
+                <p className="text-[11px] text-muted-foreground">PDF, DOCX, PPTX, XLSX, ZIP, atau gambar · maks 25 MB · otomatis ke Google Drive jika sudah dikonfigurasi</p>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.jpeg,.webp"
+                className="sr-only"
+                data-testid={`builder-module-${idx}-material-input`}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadMat.mutate(f);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploadMat.isPending}
+                onClick={() => fileRef.current?.click()}
+                className={cn(btnGhost, "py-1.5 text-xs")}
+                data-testid={`builder-module-${idx}-material-upload-btn`}
+              >
+                {uploadMat.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />}
+                Unggah Modul
+              </button>
+            </div>
+            {(m.materials?.length ?? 0) > 0 && (
+              <ul className="mt-3 space-y-1.5">
+                {m.materials!.map((mat) => (
+                  <li key={mat.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-white/50 px-3 py-2 text-xs dark:bg-white/5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FileText className="size-3.5 shrink-0 text-brand" />
+                      <span className="truncate font-semibold">{mat.filename}</span>
+                      <span className="shrink-0 rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                        {mat.storage === "google_drive" ? "Google Drive" : "Penyimpanan LMS"}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {mat.drive_link && (
+                        <a href={mat.drive_link} target="_blank" rel="noreferrer" className="text-brand hover:underline" title="Buka di Google Drive">
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onChange({ ...m, materials: (m.materials ?? []).filter((x) => x.id !== mat.id) })}
+                        className="rounded p-1 text-rose-600 hover:bg-rose-500/10"
+                        aria-label="Hapus berkas modul"
+                        data-testid={`builder-module-${idx}-material-remove-${mat.id}`}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <div className="rounded-xl border border-border p-3">
             <label className="flex items-center gap-2 text-sm font-semibold">

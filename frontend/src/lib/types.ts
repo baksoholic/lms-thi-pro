@@ -95,6 +95,17 @@ export interface Question {
 }
 export interface PublicQuestion { id: string; type: "mcq" | "essay"; prompt: string; options: string[] }
 export interface Assignment { title: string; instructions: string; due_date: string | null }
+export interface ModuleMaterial {
+  id: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  storage: "google_drive" | "app_storage";
+  drive_file_id: string | null;
+  drive_link: string | null;
+  storage_path?: string | null;
+}
+
 export interface Module {
   id: string;
   title: string;
@@ -103,6 +114,7 @@ export interface Module {
   content: string;
   duration_minutes: number;
   assignment: Assignment | null;
+  materials?: ModuleMaterial[];
   quiz: Question[];
 }
 export interface CourseIn {
@@ -171,6 +183,7 @@ export interface ModuleView {
   content: string;
   duration_minutes: number;
   assignment: Assignment | null;
+  materials?: ModuleMaterial[];
   quiz: PublicQuestion[];
   completed: boolean;
   submission: Submission | null;

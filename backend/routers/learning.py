@@ -12,7 +12,7 @@ from lib.db import db
 from models.schemas import (Certificate, CertificateVerify, CourseDetail, CourseSummary, FinalResult, FinalStart,
                             FinalSubmitIn, QuizResult, QuizSubmitIn, Submission, new_id, now_utc)
 from services.ai_feedback import grade_essays
-from services.drive import drive_configured, upload_to_drive
+from services.drive import download_from_drive, drive_configured, upload_to_drive
 from services.progress import (aware, ensure_certificate, load_state, log_activity, requirements,
                                submission_out, summary)
 from storage import APP_NAME, get_object, put_object
@@ -73,6 +73,7 @@ async def build_detail(user: dict, course: dict) -> dict:
         best, count = st.quiz.get((course["id"], m["id"]), (None, 0))
         modules.append({**{k: m.get(k) for k in ("id", "title", "description", "video_url", "content",
                                                    "duration_minutes", "assignment")},
+                        "materials": [{**mat, "storage_path": None} for mat in m.get("materials", [])],
                         "quiz": [public_q(q) for q in m.get("quiz", [])], "completed": m["id"] in done,
                         "submission": submission_out(sub, user, course) if sub else None,
                         "quiz_best": best, "quiz_attempts": count})
@@ -96,6 +97,36 @@ async def course_thumbnail(filename: str):
     except FileNotFoundError:
         raise HTTPException(404, "Gambar tidak ditemukan")
     return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/courses/{course_id}/modules/{module_id}/materials/{material_id}")
+async def download_module_material(course_id: str, module_id: str, material_id: str, user: dict = Depends(current_user)):
+    course = await course_for(user, course_id)
+    mod = module_of(course, module_id)
+    mat = next((x for x in mod.get("materials", []) if x.get("id") == material_id), None)
+    if not mat:
+        raise HTTPException(404, "Berkas modul tidak ditemukan")
+
+    if mat.get("storage") == "google_drive" and mat.get("drive_file_id"):
+        try:
+            data, ctype = await download_from_drive(mat["drive_file_id"])
+        except Exception as exc:
+            logger.error("Drive material download failed: %s", exc)
+            raise HTTPException(503, "Berkas modul dari Google Drive belum dapat diunduh, coba lagi")
+    elif mat.get("storage_path"):
+        try:
+            data, ctype = await run_in_threadpool(get_object, mat["storage_path"])
+        except Exception:
+            raise HTTPException(503, "Berkas modul belum dapat diunduh, coba lagi")
+    else:
+        raise HTTPException(404, "Berkas modul tidak tersedia")
+
+    name = (mat.get("filename") or "modul").replace('"', "")
+    return Response(
+        content=data,
+        media_type=mat.get("content_type") or ctype,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.get("/courses/{course_id}", response_model=CourseDetail)

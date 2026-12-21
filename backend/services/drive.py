@@ -120,6 +120,15 @@ async def upload_to_drive(filename: str, data: bytes, content_type: str) -> dict
         return put.json()
 
 
+async def download_from_drive(file_id: str) -> tuple[bytes, str]:
+    """Download file bytes from Google Drive using the configured school account."""
+    async with httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15)) as client:
+        resp = await _request(client, "GET", f"{FILES_URL}/{file_id}", params={"alt": "media"})
+        if resp.status_code != 200:
+            raise DriveError(f"Gagal mengunduh berkas dari Drive ({_reason(resp)}).")
+        return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+
+
 async def check_drive() -> dict:
     """Admin health check: token refresh + destination folder reachable. Never returns secrets."""
     if not drive_configured():

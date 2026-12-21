@@ -201,6 +201,17 @@ class Assignment(BaseModel):
     due_date: Optional[str] = None  # YYYY-MM-DD
 
 
+class ModuleMaterial(BaseModel):
+    id: str = Field(default_factory=new_id)
+    filename: str
+    content_type: str
+    size: int
+    storage: Literal["google_drive", "app_storage"]
+    drive_file_id: Optional[str] = None
+    drive_link: Optional[str] = None
+    storage_path: Optional[str] = None
+
+
 class Module(BaseModel):
     id: str = Field(default_factory=new_id)
     title: str
@@ -209,6 +220,7 @@ class Module(BaseModel):
     content: str = ""
     duration_minutes: int = 15
     assignment: Optional[Assignment] = None
+    materials: list[ModuleMaterial] = []
     quiz: list[Question] = []
 
 
@@ -284,6 +296,7 @@ class ModuleView(BaseModel):
     content: str
     duration_minutes: int
     assignment: Optional[Assignment]
+    materials: list[ModuleMaterial] = []
     quiz: list[PublicQuestion]
     completed: bool
     submission: Optional[Submission]

@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from typing import Optional
@@ -11,7 +12,7 @@ from lib.db import db
 from models.schemas import (Course, CourseIn, DriveCheck, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
                             Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, new_id, now_utc)
 from services import hrms_sso
-from services.drive import check_drive, drive_configured, reset_token_cache
+from services.drive import check_drive, drive_configured, reset_token_cache, upload_to_drive
 from services.hrms_sync import sync_certificate_to_hrms
 from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_updated_at,
                                          load_integration_config, public_values, save_integration_config,
@@ -20,6 +21,7 @@ from services.progress import ensure_certificate, log_activity, submission_out
 from storage import APP_NAME, put_object
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+logger = logging.getLogger(__name__)
 
 STATUS_LABEL = {"perlu_revisi": "Perlu Revisi", "selesai": "Selesai"}
 HRMS_STATUS_KEYS = (
@@ -34,6 +36,18 @@ HRMS_STATUS_KEYS = (
 URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL", "HRMS_TRAINING_SYNC_URL")
 EMAIL_KEYS = ("SMTP_USER", "SMTP_FROM_EMAIL", "EMAIL_REPLY_TO")
 THUMBNAIL_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
+MATERIAL_MAX_BYTES = 25 * 1024 * 1024
+MATERIAL_MIMES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+    "zip": "application/zip",
+}
 
 
 async def _build_integration_status() -> dict:
@@ -213,6 +227,48 @@ async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depend
     except Exception:
         raise HTTPException(503, "Penyimpanan gambar sedang tidak tersedia, coba lagi")
     return {"url": f"/api/courses/thumbnail/{filename}"}
+
+
+@router.post("/modules/material")
+async def upload_module_material(file: UploadFile = File(...), _: dict = Depends(require_admin)):
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in MATERIAL_MIMES:
+        raise HTTPException(400, "Format modul harus PDF, DOCX, PPTX, XLSX, ZIP, atau gambar (PNG/JPG/WEBP)")
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Berkas modul kosong")
+    if len(data) > MATERIAL_MAX_BYTES:
+        raise HTTPException(413, "Ukuran berkas modul maksimal 25 MB")
+
+    content_type = MATERIAL_MIMES[ext]
+    material_id = new_id()
+    safe_name = (file.filename or f"modul.{ext}").strip()
+    meta = None
+    storage_path = None
+    if drive_configured():
+        try:
+            res = await upload_to_drive(f"MODUL_{material_id[:8]}_{safe_name}", data, content_type)
+            meta = {"storage": "google_drive", "drive_file_id": res["id"], "drive_link": res.get("webViewLink")}
+        except Exception as exc:
+            logger.error("Drive material upload failed, falling back to local storage: %s", exc)
+    if meta is None:
+        path = f"{APP_NAME}/materials/{material_id}.{ext}"
+        try:
+            res = await run_in_threadpool(put_object, path, data, content_type)
+        except Exception as exc:
+            logger.error("Local material upload failed: %s", exc)
+            raise HTTPException(503, "Penyimpanan berkas sedang tidak tersedia, coba lagi sebentar")
+        storage_path = res["path"]
+        meta = {"storage": "app_storage", "drive_file_id": None, "drive_link": None}
+
+    return {
+        "id": material_id,
+        "filename": safe_name,
+        "content_type": content_type,
+        "size": len(data),
+        "storage_path": storage_path,
+        **meta,
+    }
 
 
 @router.get("/courses/{course_id}", response_model=Course)
