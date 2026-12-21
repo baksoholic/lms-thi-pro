@@ -34,6 +34,7 @@ dist
 .env
 .env.*
 !.env.example
+!.env.docker.example
 
 *token.json*
 *credentials.json*
@@ -89,6 +90,3 @@ android-sdk/
 
 # Testing workspace artifacts
 /tests/test-results/
-
-# overlay black-box crash/user-report dumps — session data, never history
-**/.emergent/recordings/

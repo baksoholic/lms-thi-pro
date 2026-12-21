@@ -11,7 +11,7 @@ export function Certificates() {
   const { data, isLoading } = useQuery({ queryKey: ["certificates"], queryFn: () => apiGet<Certificate[]>("/certificates/me") });
   return (
     <>
-      <PageHeader overline="Pencapaian" title="Sertifikat Digital" subtitle="Sertifikat terbit otomatis ketika seluruh materi, tugas, dan passing grade tes kelulusan terpenuhi." />
+      <PageHeader overline="Pencapaian" title="Sertifikat Digital" subtitle="Sertifikat kursus online maupun pelatihan offline lengkap dengan nomor otomatis dan QR verifikasi." />
       {isLoading ? <Skeleton className="h-64" /> : data?.length ? (
         <div className="grid gap-6 xl:grid-cols-2" data-testid="certificate-list">{data.map((c) => <CertificateCard key={c.id} cert={c} />)}</div>
       ) : (

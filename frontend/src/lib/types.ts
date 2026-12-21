@@ -1,6 +1,6 @@
 // Hand-written mirrors of backend/models/schemas.py — keep in sync.
 export type Unit = "TKIT" | "SDIT" | "SMPIT" | "SMAIT";
-export type Role = "guru" | "admin";
+export type Role = "guru" | "superadmin";
 export type SubmissionStatus = "menunggu_review" | "perlu_revisi" | "selesai";
 export type GraduationStatus = "belum_mulai" | "berjalan" | "lulus";
 export const UNITS: Unit[] = ["TKIT", "SDIT", "SMPIT", "SMAIT"];
@@ -29,8 +29,13 @@ export interface HrmsEmployee {
 }
 
 export interface RedirectOut { redirect_url: string }
-export interface AuthConfig { mock_mode: boolean; hrms_url: string; google_enabled: boolean; drive_enabled: boolean }
-export interface ConfigItem { name: string; is_set: boolean }
+export interface AuthConfig { mock_mode: boolean; hrms_url: string; password_login_enabled: boolean; drive_enabled: boolean }
+export interface ConfigItem {
+  name: string;
+  is_set: boolean;
+  source?: "db" | "env" | "none";
+  is_secret?: boolean;
+}
 export interface IntegrationStatus {
   hrms_mock_mode: boolean;
   hrms_ready: boolean;
@@ -38,18 +43,19 @@ export interface IntegrationStatus {
   hrms_callback_url: string;
   drive_configured: boolean;
   drive_items: ConfigItem[];
-  google_admin_login: boolean;
   admin_emails: string[];
-  email_mode: "smtp" | "managed";
+  email_mode: "smtp" | "unconfigured";
   smtp_items: ConfigItem[];
   reply_to: string;
+  values: Record<string, string>;
+  updated_at: string | null;
 }
 export interface DriveCheck { ok: boolean; message: string; folder_link: string | null }
 export interface CertificateSettingsIn { signer_name: string; signer_title: string }
 export interface CertificateSettings extends CertificateSettingsIn { has_signature: boolean; updated_at: string | null }
 export interface ReminderRecipient { full_name: string; email: string; unit: string; items: string[] }
 export interface ReminderRun { run_id: string; due_date: string; sent: number; skipped: number; failed: number; note: string | null; at: string }
-export interface ReminderPreview { due_date: string; email_mode: "smtp" | "managed"; recipients: ReminderRecipient[]; last_run: ReminderRun | null }
+export interface ReminderPreview { due_date: string; email_mode: "smtp" | "unconfigured"; recipients: ReminderRecipient[]; last_run: ReminderRun | null }
 export interface ReminderRunOut { accepted: boolean; run_id: string }
 export interface CertificateVerify {
   valid: boolean;
@@ -57,8 +63,12 @@ export interface CertificateVerify {
   user_name: string;
   unit: string;
   course_title: string;
-  score: number;
+  score: number | null;
   issued_at: string;
+  source?: "online" | "offline";
+  training_date?: string | null;
+  instructor?: string | null;
+  duration_hours?: number | null;
 }
 
 export interface Question {
@@ -163,8 +173,32 @@ export interface Certificate {
   unit: string;
   course_id: string;
   course_title: string;
-  score: number;
+  score: number | null;
   issued_at: string;
+  source?: "online" | "offline";
+  offline_training_id?: string | null;
+  training_date?: string | null;
+  instructor?: string | null;
+  duration_hours?: number | null;
+}
+export interface OfflineTrainingIn {
+  title: string;
+  training_date: string;
+  instructor: string;
+  duration_hours: number;
+  location: string;
+  user_ids: string[];
+}
+export interface OfflineTrainingOut {
+  id: string;
+  title: string;
+  training_date: string;
+  instructor: string;
+  duration_hours: number;
+  location: string;
+  created_by: string;
+  created_at: string;
+  certificates: Certificate[];
 }
 export interface Requirements { materials_done: boolean; assignments_done: boolean; final_passed: boolean }
 export interface ActiveAttempt { id: string; expires_at: string }

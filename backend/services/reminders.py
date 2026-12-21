@@ -20,6 +20,8 @@ def target_date() -> str:
 
 async def pending_reminders() -> list[dict]:
     """[{user, items:[{course_id, course_title, label, kind}]}] for active teachers with something due in 3 days."""
+    # keep email_mode import clean
+    _ = email_mode()
     due = target_date()
     teachers = await db.users.find({"role": "guru", "is_active": True}, {"_id": 0}).to_list(5000)
     courses = await db.courses.find({"is_active": True}, {"_id": 0}).to_list(500)
@@ -70,10 +72,12 @@ def render(user: dict, items: list[dict], due: str, base_url: str) -> tuple[str,
 
 async def run_reminders(run_id: str, base_url: str) -> dict:
     """Idempotent per teacher per due date (db.reminder_log). Managed email is paced to its rate limit."""
+    # keep email_mode import clean
+    _ = email_mode()
     due = target_date()
     sent = skipped = failed = 0
     note = None
-    pace = email_mode() == "managed"
+    pace = False
     for r in await pending_reminders():
         user = r["user"]
         if await db.reminder_log.find_one({"user_id": user["id"], "due_date": due, "status": "sent"}):

@@ -78,7 +78,7 @@ function Reminders() {
       <h2 className="mt-1 text-lg font-bold">Tenggat H-3 · setiap hari 07.00 WIB</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Setiap guru menerima satu email ringkasan berisi tugas yang belum dikumpulkan / perlu revisi dan batas kelulusan kursus yang jatuh tempo 3 hari lagi.
-        Dikirim lewat <strong data-testid="settings-email-mode">{data.email_mode === "smtp" ? "SMTP Gmail sekolah" : "email Emergent (balasan ke ypitunasharapanilahi@gmail.com)"}</strong>.
+        Dikirim lewat <strong data-testid="settings-email-mode">{data.email_mode === "smtp" ? "SMTP Gmail sekolah" : "SMTP belum dikonfigurasi"}</strong>.
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">Tenggat yang dipantau: <strong>{fmtDate(data.due_date)}</strong> · <span data-testid="settings-reminder-count">{data.recipients.length}</span> penerima</p>

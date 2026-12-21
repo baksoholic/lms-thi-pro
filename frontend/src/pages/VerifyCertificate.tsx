@@ -16,6 +16,8 @@ export default function VerifyCertificate() {
     retry: false,
   });
 
+  const isOffline = data?.source === "offline";
+
   return (
     <div className="mesh-bg min-h-screen px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-2xl">
@@ -40,12 +42,22 @@ export default function VerifyCertificate() {
                 <BadgeCheck className="size-10" />
                 <h1 className="text-2xl font-extrabold">Sertifikat Sah</h1>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">Sertifikat ini benar-benar diterbitkan oleh The THI Learning Excellence System.</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Sertifikat {isOffline ? "pelatihan offline" : "kelulusan kursus"} ini benar-benar diterbitkan oleh The THI Learning Excellence System.
+              </p>
               <dl className="mt-6 grid gap-4 rounded-2xl border border-border bg-white/40 p-5 text-sm sm:grid-cols-2 dark:bg-white/5">
                 <div><dt className="text-xs text-muted-foreground">Nama</dt><dd className="mt-1 font-bold" data-testid="verify-name">{data.user_name}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Unit</dt><dd className="mt-1 font-semibold">{data.unit}</dd></div>
-                <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Kursus</dt><dd className="mt-1 font-bold text-brand" data-testid="verify-course">{data.course_title}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Nilai tes kelulusan</dt><dd className="mt-1 text-xl font-extrabold text-gold">{data.score}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">{isOffline ? "Pelatihan Offline" : "Kursus"}</dt><dd className="mt-1 font-bold text-brand" data-testid="verify-course">{data.course_title}</dd></div>
+                {isOffline ? (
+                  <>
+                    <div><dt className="text-xs text-muted-foreground">Waktu Pelatihan</dt><dd className="mt-1 font-semibold">{data.training_date || "-"}</dd></div>
+                    <div><dt className="text-xs text-muted-foreground">Pemateri</dt><dd className="mt-1 font-semibold">{data.instructor || "-"}</dd></div>
+                    <div><dt className="text-xs text-muted-foreground">Jumlah Jam</dt><dd className="mt-1 text-xl font-extrabold text-gold">{data.duration_hours ?? "-"} JP</dd></div>
+                  </>
+                ) : (
+                  <div><dt className="text-xs text-muted-foreground">Nilai tes kelulusan</dt><dd className="mt-1 text-xl font-extrabold text-gold">{data.score}</dd></div>
+                )}
                 <div><dt className="text-xs text-muted-foreground">Tanggal terbit</dt><dd className="mt-1 font-semibold">{fmtDate(data.issued_at)}</dd></div>
                 <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">No. sertifikat</dt><dd className="mt-1 font-mono font-semibold" data-testid="verify-serial">{data.serial}</dd></div>
               </dl>

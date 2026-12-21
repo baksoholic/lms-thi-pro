@@ -62,7 +62,7 @@ export default function MockHrms() {
                 )}
               >
                 <div className={cn("grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold text-white",
-                  e.role === "admin" ? "bg-gradient-to-br from-[#d97706] to-[#f59e0b]" : "bg-gradient-to-br from-[#005929] to-[#107c41]")}>
+                  e.role === "superadmin" ? "bg-gradient-to-br from-[#d97706] to-[#f59e0b]" : "bg-gradient-to-br from-[#005929] to-[#107c41]")}>
                   {initials(e.full_name)}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -71,8 +71,8 @@ export default function MockHrms() {
                     <span className="font-mono">{e.employee_id}</span> · {e.position} · {e.unit}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wide">
-                    <span className={cn("rounded-full px-2 py-0.5", e.role === "admin" ? "bg-gold-soft text-amber-800 dark:text-gold" : "bg-brand-soft text-brand")}>
-                      {e.role === "admin" ? "Admin" : "Guru"}
+                    <span className={cn("rounded-full px-2 py-0.5", e.role === "superadmin" ? "bg-gold-soft text-amber-800 dark:text-gold" : "bg-brand-soft text-brand")}>
+                      {e.role === "superadmin" ? "Super Admin" : "Guru"}
                     </span>
                     {!e.is_active && <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"><Ban className="size-3" /> Nonaktif</span>}
                     {e.is_active && !e.provisioned && <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"><UserPlus className="size-3" /> Baru — dibuat otomatis</span>}

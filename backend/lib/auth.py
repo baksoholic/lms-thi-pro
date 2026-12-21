@@ -1,9 +1,10 @@
-"""Session handling: opaque random token in an HttpOnly cookie, sha256 hash stored in Mongo."""
+"""Session handling & password hashing (opaque HttpOnly cookie + bcrypt passwords)."""
 import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 from fastapi import Depends, HTTPException, Request, Response
 
 from lib.db import db
@@ -18,6 +19,19 @@ def _hash(token: str) -> str:
 
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def hash_password(plain: str) -> str:
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(plain: str, hashed: str | None) -> bool:
+    if not plain or not hashed:
+        return False
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except ValueError:
+        return False
 
 
 def cookie_secure() -> bool:
@@ -47,13 +61,13 @@ async def current_user(request: Request) -> dict:
     session = await db.sessions.find_one({"token_hash": _hash(token)})
     if not session or _aware(session["expires_at"]) < datetime.now(timezone.utc):
         raise HTTPException(401, "Sesi berakhir")
-    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0, "password_hash": 0})
     if not user or not user.get("is_active", False):
         raise HTTPException(403, "Akun tidak aktif")
     return user
 
 
-async def require_admin(user: dict = Depends(current_user)) -> dict:
-    if user["role"] != "admin":
-        raise HTTPException(403, "Khusus admin / fasilitator")
+async def require_superadmin(user: dict = Depends(current_user)) -> dict:
+    if user["role"] != "superadmin":
+        raise HTTPException(403, "Khusus super admin")
     return user

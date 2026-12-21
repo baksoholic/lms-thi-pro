@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Unit = Literal["TKIT", "SDIT", "SMPIT", "SMAIT"]
-Role = Literal["guru", "admin"]
+Role = Literal["guru", "superadmin"]
 SubmissionStatus = Literal["menunggu_review", "perlu_revisi", "selesai"]
 UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
 
@@ -56,17 +56,20 @@ class RedirectOut(BaseModel):
 class AuthConfig(BaseModel):
     mock_mode: bool
     hrms_url: str
-    google_enabled: bool
+    password_login_enabled: bool = True
     drive_enabled: bool
 
 
-class GoogleSessionIn(BaseModel):
-    session_id: str = Field(min_length=4)
+class PasswordLoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
 
 
 class ConfigItem(BaseModel):
     name: str
     is_set: bool
+    source: Literal["db", "env", "none"] = "none"
+    is_secret: bool = False
 
 
 class IntegrationStatus(BaseModel):
@@ -76,11 +79,16 @@ class IntegrationStatus(BaseModel):
     hrms_callback_url: str
     drive_configured: bool
     drive_items: list[ConfigItem]
-    google_admin_login: bool
     admin_emails: list[str]
-    email_mode: Literal["smtp", "managed"]
+    email_mode: Literal["smtp", "unconfigured"]
     smtp_items: list[ConfigItem]
     reply_to: str
+    values: dict[str, str] = Field(default_factory=dict)
+    updated_at: Optional[datetime] = None
+
+
+class IntegrationUpdateIn(BaseModel):
+    values: dict[str, Optional[str]] = Field(default_factory=dict)
 
 
 class DriveCheck(BaseModel):
@@ -95,8 +103,12 @@ class CertificateVerify(BaseModel):
     user_name: str
     unit: str
     course_title: str
-    score: int
+    score: Optional[int] = None
     issued_at: datetime
+    source: Literal["online", "offline"] = "online"
+    training_date: Optional[str] = None
+    instructor: Optional[str] = None
+    duration_hours: Optional[float] = None
 
 
 class CertificateSettingsIn(BaseModel):
@@ -128,7 +140,7 @@ class ReminderRun(BaseModel):
 
 class ReminderPreview(BaseModel):
     due_date: str
-    email_mode: Literal["smtp", "managed"]
+    email_mode: Literal["smtp", "unconfigured"]
     recipients: list[ReminderRecipient]
     last_run: Optional[ReminderRun] = None
 
@@ -261,8 +273,34 @@ class Certificate(BaseModel):
     unit: str
     course_id: str
     course_title: str
-    score: int
+    score: Optional[int] = None
     issued_at: datetime
+    source: Literal["online", "offline"] = "online"
+    offline_training_id: Optional[str] = None
+    training_date: Optional[str] = None
+    instructor: Optional[str] = None
+    duration_hours: Optional[float] = None
+
+
+class OfflineTrainingIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    training_date: str = Field(min_length=3, max_length=120)
+    instructor: str = Field(min_length=2, max_length=160)
+    duration_hours: float = Field(gt=0, le=500)
+    location: str = Field(default="", max_length=200)
+    user_ids: list[str] = Field(min_length=1)
+
+
+class OfflineTrainingOut(BaseModel):
+    id: str
+    title: str
+    training_date: str
+    instructor: str
+    duration_hours: float
+    location: str = ""
+    created_by: str
+    created_at: datetime
+    certificates: list[Certificate] = Field(default_factory=list)
 
 
 class Requirements(BaseModel):

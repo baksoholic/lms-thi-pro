@@ -5,7 +5,7 @@ OAuth client + a one-time offline refresh token of the school account. Configure
   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN
   GOOGLE_DRIVE_FOLDER_ID (optional: when empty the app creates a "LMS THI - Tugas Guru" folder itself,
   which also works with the narrow drive.file scope)
-Until the three credentials are set, uploads fall back to Emergent app storage (routers/learning.py).
+Until the three credentials are set, uploads fall back to local application storage (routers/learning.py).
 """
 import asyncio
 import json
@@ -15,6 +15,7 @@ import time
 import httpx
 
 from lib.db import db
+from services.integration_config import get_setting
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 FILES_URL = "https://www.googleapis.com/drive/v3/files"
@@ -27,7 +28,7 @@ class DriveError(Exception):
 
 
 def _env(name: str) -> str:
-    return (os.environ.get(name) or "").strip()
+    return get_setting(name)
 
 
 def drive_configured() -> bool:
@@ -38,6 +39,11 @@ class _Token:
     value: str | None = None
     expires_at: float = 0.0
     lock = asyncio.Lock()
+
+
+def reset_token_cache() -> None:
+    _Token.value = None
+    _Token.expires_at = 0.0
 
 
 async def _access_token(client: httpx.AsyncClient, force: bool = False) -> str:

@@ -38,7 +38,7 @@ async def course_for(user: dict, course_id: str) -> dict:
     course = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not course:
         raise HTTPException(404, "Kursus tidak ditemukan")
-    if user["role"] != "admin" and (not course.get("is_active", True) or user["unit"] not in course["units"]):
+    if user["role"] != "superadmin" and (not course.get("is_active", True) or user["unit"] not in course["units"]):
         raise HTTPException(403, "Kursus ini bukan untuk unit Anda")
     return course
 
@@ -53,7 +53,7 @@ def module_of(course: dict, module_id: str) -> dict:
 @router.get("/courses", response_model=list[CourseSummary])
 async def list_courses(unit: Optional[str] = None, q: Optional[str] = None, user: dict = Depends(current_user)):
     flt: dict = {}
-    if user["role"] != "admin":
+    if user["role"] != "superadmin":
         flt = {"is_active": True, "units": user["unit"]}
     elif unit:
         flt["units"] = unit
@@ -169,7 +169,7 @@ async def my_submissions(user: dict = Depends(current_user)):
 @router.get("/submissions/{submission_id}/file")
 async def submission_file(submission_id: str, user: dict = Depends(current_user)):
     doc = await db.submissions.find_one({"id": submission_id}, {"_id": 0})
-    if not doc or (user["role"] != "admin" and doc["user_id"] != user["id"]):
+    if not doc or (user["role"] != "superadmin" and doc["user_id"] != user["id"]):
         raise HTTPException(404, "Berkas tidak ditemukan")
     if not doc.get("storage_path"):
         raise HTTPException(404, "Berkas tersimpan di Google Drive, buka melalui tautan Drive")
@@ -285,4 +285,16 @@ async def verify_certificate(serial: str):
     cert = await db.certificates.find_one({"serial": serial.strip().upper()}, {"_id": 0})
     if not cert:
         raise HTTPException(404, "Sertifikat tidak ditemukan")
-    return {"valid": True, **{k: cert[k] for k in ("serial", "user_name", "unit", "course_title", "score", "issued_at")}}
+    return {
+        "valid": True,
+        "serial": cert["serial"],
+        "user_name": cert["user_name"],
+        "unit": cert["unit"],
+        "course_title": cert["course_title"],
+        "score": cert.get("score"),
+        "issued_at": cert["issued_at"],
+        "source": cert.get("source", "online"),
+        "training_date": cert.get("training_date"),
+        "instructor": cert.get("instructor"),
+        "duration_hours": cert.get("duration_hours"),
+    }

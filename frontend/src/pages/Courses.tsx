@@ -20,12 +20,12 @@ export default function Courses() {
   return (
     <>
       <PageHeader
-        overline={me.role === "admin" ? "Katalog" : `Kursus unit ${me.unit}`}
-        title={me.role === "admin" ? "Katalog Kursus" : "Kursus Saya"}
+        overline={me.role === "superadmin" ? "Katalog" : `Kursus unit ${me.unit}`}
+        title={me.role === "superadmin" ? "Katalog Kursus" : "Kursus Saya"}
         subtitle="Setiap kursus terdiri dari modul/pertemuan berisi video, materi, kuis, tugas, dan tes kelulusan."
         actions={<SearchBox value={q} onChange={setQ} placeholder="Cari judul kursus…" testId="courses-search-input" />}
       />
-      {me.role === "admin" && <div className="mb-5"><UnitChips value={unit} onChange={setUnit} testPrefix="courses-unit-filter" /></div>}
+      {me.role === "superadmin" && <div className="mb-5"><UnitChips value={unit} onChange={setUnit} testPrefix="courses-unit-filter" /></div>}
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72" />)}</div>
       ) : data?.length ? (

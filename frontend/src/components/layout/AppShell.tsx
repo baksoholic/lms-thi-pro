@@ -22,6 +22,7 @@ const NAV_ADMIN = [
   { to: "/dashboard", label: "Analitik", icon: LayoutDashboard, id: "dashboard" },
   { to: "/admin/courses", label: "Kelola Kursus", icon: Settings2, id: "admin-courses" },
   { to: "/admin/review", label: "Review Tugas", icon: Inbox, id: "admin-review" },
+  { to: "/admin/offline-trainings", label: "Pelatihan Offline", icon: Award, id: "admin-offline" },
   { to: "/courses", label: "Katalog Kursus", icon: BookOpen, id: "courses" },
   { to: "/admin/integrations", label: "Integrasi", icon: Plug, id: "admin-integrations" },
   { to: "/admin/settings", label: "Pengaturan", icon: SlidersHorizontal, id: "admin-settings" },
@@ -44,7 +45,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function NavList({ user, onNavigate }: { user: User; onNavigate?: () => void }) {
-  const items = user.role === "admin" ? NAV_ADMIN : NAV_GURU;
+  const items = user.role === "superadmin" ? NAV_ADMIN : NAV_GURU;
   return (
     <nav className="flex flex-col gap-1">
       {items.map(({ to, label, icon: Icon, id }) => (
@@ -84,7 +85,7 @@ function UserBlock({ user }: { user: User }) {
       <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
         <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand" data-testid="sidebar-user-unit">{user.unit}</span>
         <span className="rounded-full bg-gold-soft px-2 py-0.5 text-amber-800 dark:text-gold" data-testid="sidebar-user-role">
-          {user.role === "admin" ? "Admin / Fasilitator" : "Guru"}
+          {user.role === "superadmin" ? "Super Admin" : "Guru"}
         </span>
         <span className="font-mono text-muted-foreground">{user.employee_id}</span>
       </div>

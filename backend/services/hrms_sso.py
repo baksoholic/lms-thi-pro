@@ -14,12 +14,13 @@ import jwt
 
 from lib.db import db
 from models.schemas import UNITS, now_utc
+from services.integration_config import get_setting
 
 ISSUER = "hrms.thi.web.id"
 
 
 def cfg(name: str, default: str = "") -> str:
-    return (os.environ.get(name) or default).strip()
+    return get_setting(name, default)
 
 
 def mock_mode() -> bool:
@@ -91,14 +92,17 @@ async def exchange_code(code: str) -> str:
 def verify_id_token(token: str) -> dict:
     claims = jwt.decode(token, cfg("HRMS_JWT_SECRET"), algorithms=["HS256"],
                         audience=cfg("HRMS_CLIENT_ID"), issuer=ISSUER)
-    if claims.get("unit") not in UNITS or claims.get("role") not in ("guru", "admin"):
+    if claims.get("unit") not in UNITS or claims.get("role") not in ("guru", "admin", "superadmin"):
         raise ValueError("invalid claims")
+    if claims.get("role") == "admin":
+        claims["role"] = "superadmin"
     return claims
 
 
 async def provision_user(claims: dict) -> dict:
     """Just-in-time provisioning: create on first login, sync unit/jabatan/role on later logins."""
     fields = {k: claims[k] for k in ("full_name", "email", "unit", "position", "role")}
+    fields["role"] = "superadmin" if fields["role"] in ("admin", "superadmin") else "guru"
     fields["email"] = str(fields["email"]).strip().lower()
     fields["is_active"] = bool(claims.get("is_active", False))
     existing = await db.users.find_one({"employee_id": claims["employee_id"]})

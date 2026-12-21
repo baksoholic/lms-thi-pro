@@ -1,51 +1,121 @@
-import os
 import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from emailer import EMAIL_REPLY_TO, SMTP_KEYS, email_mode
-from lib.auth import require_admin
+from emailer import EMAIL_REPLY_TO, SMTP_DEFAULTS, email_mode, reply_to_email
+from lib.auth import require_superadmin
 from lib.db import db
-from models.schemas import Course, CourseIn, DriveCheck, IntegrationStatus, ReviewIn, Submission, now_utc
+from models.schemas import (Course, CourseIn, DriveCheck, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
+                            Submission, now_utc)
 from services import hrms_sso
-from services.drive import check_drive, drive_configured
+from services.drive import check_drive, drive_configured, reset_token_cache
+from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_updated_at,
+                                         load_integration_config, public_values, save_integration_config,
+                                         setting_meta)
 from services.progress import ensure_certificate, log_activity, submission_out
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 STATUS_LABEL = {"perlu_revisi": "Perlu Revisi", "selesai": "Selesai"}
-PLACEHOLDER_PREFIXES = ("change-me", "dev-only")
+HRMS_STATUS_KEYS = ("HRMS_SSO_URL", "HRMS_CLIENT_ID", "HRMS_CLIENT_SECRET", "HRMS_JWT_SECRET", "HRMS_CALLBACK_URL")
+URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL")
+EMAIL_KEYS = ("SMTP_USER", "SMTP_FROM_EMAIL", "EMAIL_REPLY_TO")
+BOOL_KEYS = ("HRMS_MOCK_MODE",)
+
+
+def _parse_bool(val: str) -> str:
+    low = val.strip().lower()
+    if low in ("1", "true", "yes", "on"):
+        return "true"
+    if low in ("0", "false", "no", "off"):
+        return "false"
+    raise HTTPException(422, f"Nilai boolean tidak valid: {val}")
+
+
+async def _build_integration_status() -> dict:
+    hrms_items = [setting_meta(n) for n in HRMS_STATUS_KEYS]
+    drive_items = [setting_meta(n) for n in DRIVE_KEYS]
+    smtp_items = [setting_meta(n) for n in SMTP_KEYS]
+    vals = public_values()
+    vals.setdefault("SMTP_HOST", "")
+    for k, default in SMTP_DEFAULTS.items():
+        if not vals.get(k):
+            vals[k] = default
+    if not vals.get("EMAIL_REPLY_TO"):
+        vals["EMAIL_REPLY_TO"] = EMAIL_REPLY_TO
+    vals["HRMS_MOCK_MODE"] = "true" if hrms_sso.mock_mode() else "false"
+    admins = await db.users.find({"role": "superadmin", "is_active": True}, {"_id": 0, "email": 1}).to_list(100)
+    return {
+        "hrms_mock_mode": hrms_sso.mock_mode(),
+        "hrms_ready": all(i["is_set"] for i in hrms_items) and hrms_sso.cfg("HRMS_CLIENT_ID") != "lms-thi-client",
+        "hrms_items": hrms_items,
+        "hrms_callback_url": hrms_sso.cfg("HRMS_CALLBACK_URL"),
+        "drive_configured": drive_configured(),
+        "drive_items": drive_items,
+        "admin_emails": [a["email"] for a in admins],
+        "email_mode": email_mode(),
+        "smtp_items": smtp_items,
+        "reply_to": reply_to_email(),
+        "values": vals,
+        "updated_at": last_updated_at(),
+    }
 
 
 @router.get("/integrations", response_model=IntegrationStatus)
-async def integrations(_: dict = Depends(require_admin)):
-    def is_set(name: str) -> bool:
-        v = (os.environ.get(name) or "").strip()
-        return bool(v) and not v.startswith(PLACEHOLDER_PREFIXES)
+async def integrations(_: dict = Depends(require_superadmin)):
+    await load_integration_config()
+    return await _build_integration_status()
 
-    hrms_items = [{"name": n, "is_set": is_set(n)} for n in
-                  ("HRMS_SSO_URL", "HRMS_CLIENT_ID", "HRMS_CLIENT_SECRET", "HRMS_JWT_SECRET", "HRMS_CALLBACK_URL")]
-    drive_items = [{"name": n, "is_set": is_set(n)} for n in
-                   ("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_DRIVE_REFRESH_TOKEN", "GOOGLE_DRIVE_FOLDER_ID")]
-    admins = await db.users.find({"role": "admin", "is_active": True}, {"_id": 0, "email": 1}).to_list(100)
-    return {"hrms_mock_mode": hrms_sso.mock_mode(),
-            "hrms_ready": all(i["is_set"] for i in hrms_items) and hrms_sso.cfg("HRMS_CLIENT_ID") != "lms-thi-client",
-            "hrms_items": hrms_items, "hrms_callback_url": hrms_sso.cfg("HRMS_CALLBACK_URL"),
-            "drive_configured": drive_configured(), "drive_items": drive_items,
-            "google_admin_login": (os.environ.get("GOOGLE_ADMIN_LOGIN_ENABLED") or "false").strip().lower() in ("1", "true", "yes"),
-            "admin_emails": [a["email"] for a in admins],
-            "email_mode": email_mode(), "smtp_items": [{"name": n, "is_set": is_set(n)} for n in SMTP_KEYS],
-            "reply_to": EMAIL_REPLY_TO}
+
+@router.put("/integrations", response_model=IntegrationStatus)
+async def update_integrations(body: IntegrationUpdateIn, admin: dict = Depends(require_superadmin)):
+    unknown = sorted(set(body.values) - set(ALL_KEYS))
+    if unknown:
+        raise HTTPException(422, f"Kunci konfigurasi tidak dikenal: {', '.join(unknown)}")
+    cleaned: dict[str, Optional[str]] = {}
+    for key, raw in body.values.items():
+        if raw is None or not str(raw).strip():
+            cleaned[key] = None
+            continue
+        val = str(raw).strip()
+        if any(c in val for c in "\r\n"):
+            raise HTTPException(422, f"Nilai {key} tidak boleh mengandung baris baru")
+        if key in BOOL_KEYS:
+            val = _parse_bool(val)
+        elif key in URL_KEYS:
+            if not val.startswith(("http://", "https://")):
+                raise HTTPException(422, f"{key} harus diawali http:// atau https://")
+        elif key == "SMTP_PORT":
+            try:
+                port = int(val)
+            except ValueError:
+                raise HTTPException(422, "SMTP_PORT harus berupa angka (mis. 587 atau 465)")
+            if not 1 <= port <= 65535:
+                raise HTTPException(422, "SMTP_PORT harus di antara 1 sampai 65535")
+            val = str(port)
+        elif key in EMAIL_KEYS:
+            if "@" not in val or " " in val:
+                raise HTTPException(422, f"Format email pada {key} tidak valid")
+        cleaned[key] = val
+
+    changed = await save_integration_config(cleaned, admin["id"])
+    if changed & set(DRIVE_KEYS):
+        reset_token_cache()
+    if changed:
+        names = ", ".join(sorted(changed))
+        await log_activity(admin["id"], "module", f"Memperbarui konfigurasi integrasi ({names})")
+    return await _build_integration_status()
 
 
 @router.post("/integrations/drive/check", response_model=DriveCheck)
-async def drive_check(_: dict = Depends(require_admin)):
+async def drive_check(_: dict = Depends(require_superadmin)):
+    await load_integration_config()
     return await check_drive()
 
 
 @router.get("/courses/{course_id}", response_model=Course)
-async def get_course(course_id: str, _: dict = Depends(require_admin)):
+async def get_course(course_id: str, _: dict = Depends(require_superadmin)):
     doc = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Kursus tidak ditemukan")
@@ -63,7 +133,7 @@ def _validate(body: CourseIn) -> None:
 
 
 @router.post("/courses", response_model=Course)
-async def create_course(body: CourseIn, admin: dict = Depends(require_admin)):
+async def create_course(body: CourseIn, admin: dict = Depends(require_superadmin)):
     _validate(body)
     course = Course(**body.model_dump())
     await db.courses.insert_one(course.model_dump())
@@ -72,7 +142,7 @@ async def create_course(body: CourseIn, admin: dict = Depends(require_admin)):
 
 
 @router.put("/courses/{course_id}", response_model=Course)
-async def update_course(course_id: str, body: CourseIn, _: dict = Depends(require_admin)):
+async def update_course(course_id: str, body: CourseIn, _: dict = Depends(require_superadmin)):
     existing = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not existing:
         raise HTTPException(404, "Kursus tidak ditemukan")
@@ -84,7 +154,7 @@ async def update_course(course_id: str, body: CourseIn, _: dict = Depends(requir
 
 @router.get("/submissions", response_model=list[Submission])
 async def list_submissions(status: Optional[str] = None, unit: Optional[str] = None, q: Optional[str] = None,
-                           _: dict = Depends(require_admin)):
+                           _: dict = Depends(require_superadmin)):
     flt: dict = {"status": status} if status else {}
     docs = await db.submissions.find(flt, {"_id": 0}).sort("submitted_at", -1).to_list(1000)
     users = {u["id"]: u async for u in db.users.find({"id": {"$in": [d["user_id"] for d in docs]}}, {"_id": 0})}
@@ -103,7 +173,7 @@ async def list_submissions(status: Optional[str] = None, unit: Optional[str] = N
 
 
 @router.patch("/submissions/{submission_id}/review", response_model=Submission)
-async def review_submission(submission_id: str, body: ReviewIn, admin: dict = Depends(require_admin)):
+async def review_submission(submission_id: str, body: ReviewIn, admin: dict = Depends(require_superadmin)):
     doc = await db.submissions.find_one({"id": submission_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Tugas tidak ditemukan")

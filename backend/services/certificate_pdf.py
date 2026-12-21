@@ -1,4 +1,8 @@
-"""Print-ready A4 landscape certificate PDF (reportlab) with verification QR and the uploaded signature."""
+"""Print-ready A4 landscape certificate PDF (reportlab) with verification QR and the uploaded signature.
+
+Supports both online course graduation certificates (`source == "online"`)
+and offline training certificates (`source == "offline"`).
+"""
 import io
 from datetime import datetime
 
@@ -22,6 +26,13 @@ def _id_date(dt: datetime) -> str:
     return f"{dt.day} {MONTHS[dt.month - 1]} {dt.year}"
 
 
+def _fmt_hours(hours: float | int | None) -> str:
+    if hours is None:
+        return "-"
+    val = float(hours)
+    return str(int(val)) if val.is_integer() else f"{val:g}"
+
+
 def _fit(c: canvas.Canvas, text: str, font: str, size: float, max_w: float) -> float:
     while size > 10 and c.stringWidth(text, font, size) > max_w:
         size -= 1
@@ -32,6 +43,7 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
     buf = io.BytesIO()
     w, h = landscape(A4)
     c = canvas.Canvas(buf, pagesize=(w, h))
+    is_offline = cert.get("source") == "offline"
     c.setTitle(f"Sertifikat {cert['serial']}")
     c.setAuthor("LMS THI — YPI Tunas Harapan Ilahi")
 
@@ -50,42 +62,63 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
 
     # header
     c.setFillColor(EMERALD)
-    c.circle(w / 2, h - 92, 26, stroke=0, fill=1)
+    c.circle(w / 2, h - 90, 26, stroke=0, fill=1)
     c.setFillColor(white)
     c.setFont("Helvetica-Bold", 15)
-    c.drawCentredString(w / 2, h - 97, "THI")
+    c.drawCentredString(w / 2, h - 95, "THI")
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 10)
-    c.drawCentredString(w / 2, h - 134, "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM")
+    c.drawCentredString(w / 2, h - 130, "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM")
     c.setFillColor(GOLD)
-    c.setFont("Helvetica-Bold", 30)
-    c.drawCentredString(w / 2, h - 174, "SERTIFIKAT KELULUSAN")
+    c.setFont("Helvetica-Bold", 28)
+    c.drawCentredString(w / 2, h - 168, "SERTIFIKAT PELATIHAN" if is_offline else "SERTIFIKAT KELULUSAN")
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 11)
-    c.drawCentredString(w / 2, h - 196, f"Nomor: {cert['serial']}")
+    c.drawCentredString(w / 2, h - 189, f"Nomor: {cert['serial']}")
 
     # recipient
     c.setFont("Helvetica", 12)
-    c.drawCentredString(w / 2, h - 236, "Diberikan kepada")
+    c.drawCentredString(w / 2, h - 224, "Diberikan kepada")
     c.setFillColor(INK)
-    size = _fit(c, cert["user_name"], "Helvetica-Bold", 30, w - 200)
+    size = _fit(c, cert["user_name"], "Helvetica-Bold", 29, w - 200)
     c.setFont("Helvetica-Bold", size)
-    c.drawCentredString(w / 2, h - 272, cert["user_name"])
+    c.drawCentredString(w / 2, h - 258, cert["user_name"])
     c.setStrokeColor(GOLD)
     c.setLineWidth(1)
-    c.line(w / 2 - 190, h - 284, w / 2 + 190, h - 284)
+    c.line(w / 2 - 190, h - 270, w / 2 + 190, h - 270)
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 10.5)
-    c.drawCentredString(w / 2, h - 300, f"NIP {cert['employee_id']}  ·  Unit {cert['unit']}")
-    c.setFont("Helvetica", 12)
-    c.drawCentredString(w / 2, h - 330, "atas keberhasilan menyelesaikan seluruh materi, tugas, dan tes kelulusan kursus")
-    c.setFillColor(EMERALD)
-    size = _fit(c, cert["course_title"], "Helvetica-Bold", 19, w - 220)
-    c.setFont("Helvetica-Bold", size)
-    c.drawCentredString(w / 2, h - 356, cert["course_title"])
-    c.setFillColor(MUTED)
-    c.setFont("Helvetica", 11)
-    c.drawCentredString(w / 2, h - 378, f"dengan nilai tes kelulusan {cert['score']}")
+    c.drawCentredString(w / 2, h - 286, f"NIP {cert['employee_id']}  ·  Unit {cert['unit']}")
+
+    if is_offline:
+        c.setFont("Helvetica", 12)
+        c.drawCentredString(w / 2, h - 316, "sebagai peserta yang telah mengikuti pelatihan tatap muka (offline)")
+        c.setFillColor(EMERALD)
+        size = _fit(c, cert["course_title"], "Helvetica-Bold", 19, w - 200)
+        c.setFont("Helvetica-Bold", size)
+        c.drawCentredString(w / 2, h - 342, cert["course_title"])
+        c.setFillColor(MUTED)
+        details = []
+        if cert.get("training_date"):
+            details.append(f"Waktu: {cert['training_date']}")
+        if cert.get("duration_hours") is not None:
+            details.append(f"Beban: {_fmt_hours(cert['duration_hours'])} JP")
+        if cert.get("instructor"):
+            details.append(f"Pemateri: {cert['instructor']}")
+        detail_line = "  ·  ".join(details)
+        d_size = _fit(c, detail_line, "Helvetica", 10.5, w - 160)
+        c.setFont("Helvetica", d_size)
+        c.drawCentredString(w / 2, h - 368, detail_line)
+    else:
+        c.setFont("Helvetica", 12)
+        c.drawCentredString(w / 2, h - 318, "atas keberhasilan menyelesaikan seluruh materi, tugas, dan tes kelulusan kursus")
+        c.setFillColor(EMERALD)
+        size = _fit(c, cert["course_title"], "Helvetica-Bold", 19, w - 220)
+        c.setFont("Helvetica-Bold", size)
+        c.drawCentredString(w / 2, h - 346, cert["course_title"])
+        c.setFillColor(MUTED)
+        c.setFont("Helvetica", 11)
+        c.drawCentredString(w / 2, h - 370, f"dengan nilai tes kelulusan {cert.get('score') or 0}")
 
     # QR (left)
     qr = QrCodeWidget(verify_url, barLevel="M")

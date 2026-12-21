@@ -3,47 +3,39 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
-from lib.auth import STATE_COOKIE, cookie_secure, create_session, current_user, destroy_session
+from lib.auth import STATE_COOKIE, cookie_secure, create_session, current_user, destroy_session, verify_password
 from lib.db import db
-from models.schemas import AuthConfig, GoogleSessionIn, HrmsEmployee, MockAuthorizeIn, RedirectOut, User, now_utc
+from models.schemas import AuthConfig, HrmsEmployee, MockAuthorizeIn, PasswordLoginIn, RedirectOut, User, now_utc
 from services import hrms_sso
 from services.drive import drive_configured
-from services.google_admin import find_admin, google_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
 
 
-def google_login_enabled() -> bool:
-    return hrms_sso.cfg("GOOGLE_ADMIN_LOGIN_ENABLED", "false").lower() in ("1", "true", "yes")
-
-
 @router.get("/config", response_model=AuthConfig)
 async def auth_config():
-    return AuthConfig(mock_mode=hrms_sso.mock_mode(), hrms_url=hrms_sso.cfg("HRMS_SSO_URL"),
-                      google_enabled=google_login_enabled(), drive_enabled=drive_configured())
+    return AuthConfig(
+        mock_mode=hrms_sso.mock_mode(),
+        hrms_url=hrms_sso.cfg("HRMS_SSO_URL"),
+        password_login_enabled=True,
+        drive_enabled=drive_configured(),
+    )
 
 
-@router.post("/google/session", response_model=User)
-async def google_admin_session(body: GoogleSessionIn, response: Response):
-    """Backup admin login: exchange the one-time Emergent Google session_id, admit active LMS admins only."""
-    if not google_login_enabled():
-        raise HTTPException(404, "Login Google cadangan nonaktif di mode lokal")
-    try:
-        email = await google_email(body.session_id)
-    except Exception as exc:
-        logger.warning("Google session exchange failed: %s", exc)
-        raise HTTPException(503, "Layanan login Google sedang tidak tersedia, coba lagi")
-    if not email:
-        raise HTTPException(401, "Sesi Google tidak valid atau kedaluwarsa, ulangi login")
-    admin = await find_admin(email)
-    if not admin:
-        raise HTTPException(403, f"Email {email} tidak terdaftar sebagai admin LMS THI")
-    if not admin.get("is_active", False):
-        raise HTTPException(403, "Akun admin ini berstatus tidak aktif di HRMS THI")
-    await db.users.update_one({"id": admin["id"]}, {"$set": {"last_login_at": now_utc()}})
-    await create_session(response, admin["id"])
-    return User(**admin)
+@router.post("/login", response_model=User)
+async def password_login(body: PasswordLoginIn, response: Response):
+    """Email + password sign-in (used primarily by Super Admin)."""
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    if not user or not verify_password(body.password, user.get("password_hash")):
+        raise HTTPException(401, "Email atau kata sandi salah")
+    if not user.get("is_active", False):
+        raise HTTPException(403, "Akun ini berstatus tidak aktif")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"last_login_at": now_utc()}})
+    await create_session(response, user["id"])
+    user.pop("password_hash", None)
+    return User(**user)
 
 
 @router.get("/hrms/login")

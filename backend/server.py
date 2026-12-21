@@ -11,12 +11,22 @@ from starlette.middleware.cors import CORSMiddleware
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
+from lib.bootstrap import run_migrations_and_bootstrap  # noqa: E402
 from lib.db import client, ensure_indexes  # noqa: E402
-from routers import admin, auth, dashboard, learning, settings  # noqa: E402
+from routers import admin, auth, dashboard, learning, offline, settings  # noqa: E402
+from services.integration_config import load_integration_config  # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        await load_integration_config()
+    except Exception as exc:
+        logging.getLogger(__name__).error("load_integration_config failed at startup: %s", exc)
+    try:
+        await run_migrations_and_bootstrap()
+    except Exception as exc:
+        logging.getLogger(__name__).error("bootstrap failed at startup: %s", exc)
     app.state.index_task = asyncio.create_task(ensure_indexes())
     yield
     app.state.index_task.cancel()
@@ -39,6 +49,7 @@ api_router.include_router(learning.router)
 api_router.include_router(admin.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(settings.router)
+api_router.include_router(offline.router)
 
 app.add_middleware(
     CORSMiddleware,

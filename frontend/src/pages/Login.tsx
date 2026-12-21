@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck, ArrowRight, Sparkles, AlertTriangle, BookOpenCheck, Award, Video } from "lucide-react";
-import { SiGoogle } from "@icons-pack/react-simple-icons";
-import { ThemeToggle } from "@/components/common";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ShieldCheck, ArrowRight, Sparkles, AlertTriangle, BookOpenCheck, Award, Video, Eye, EyeOff, Loader2, KeyRound } from "lucide-react";
+import { ThemeToggle, inputCls } from "@/components/common";
 import { Brand } from "@/components/layout/AppShell";
 import { useMeQuery } from "@/hooks/useMe";
-import { apiGet } from "@/lib/api";
-import type { AuthConfig } from "@/lib/types";
+import { apiGet, apiPost } from "@/lib/api";
+import { beginSession } from "@/lib/session";
+import { errMsg } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { AuthConfig, User } from "@/lib/types";
 
 const HERO = "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1400&q=70";
 
@@ -21,6 +24,18 @@ export default function Login() {
   const me = useMeQuery();
   const config = useQuery({ queryKey: ["auth-config"], queryFn: () => apiGet<AuthConfig>("/auth/config") });
   const error = params.get("error");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+
+  const login = useMutation({
+    mutationFn: () => apiPost<User>("/auth/login", { email, password }),
+    onSuccess: () => {
+      beginSession();
+      window.location.replace("/dashboard");
+    },
+  });
 
   if (me.data) return <Navigate to="/dashboard" replace />;
 
@@ -54,7 +69,7 @@ export default function Login() {
                 {[
                   { icon: Video, t: "Materi video per modul & pertemuan" },
                   { icon: BookOpenCheck, t: "Tugas, kuis, dan umpan balik fasilitator" },
-                  { icon: Award, t: "Tes kelulusan & sertifikat digital" },
+                  { icon: Award, t: "Tes kelulusan, pelatihan offline & sertifikat digital" },
                 ].map(({ icon: I, t }) => (
                   <div key={t} className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm backdrop-blur-md ring-1 ring-white/15">
                     <I className="size-4 text-amber-300" /> {t}
@@ -70,8 +85,8 @@ export default function Login() {
 
           {/* Right: sign in */}
           <div className="flex flex-col justify-center p-6 sm:p-10">
-            <p className="overline">Portal Guru & Fasilitator</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">Assalamu'alaikum 👋</h2>
+            <p className="overline">Portal Guru & Super Admin</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight">Assalamu'alaikum</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Masuk menggunakan akun pegawai Anda di HRMS THI. Profil, unit, dan jabatan akan tersinkron otomatis.
             </p>
@@ -85,7 +100,7 @@ export default function Login() {
             <a
               href="/api/auth/hrms/login"
               data-testid="hrms-sso-login-button"
-              className="group mt-8 flex h-14 items-center justify-between rounded-2xl bg-gradient-to-r from-[#005929] to-[#107c41] px-5 text-white shadow-[0_10px_30px_rgba(0,89,41,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="group mt-7 flex h-14 items-center justify-between rounded-2xl bg-gradient-to-r from-[#005929] to-[#107c41] px-5 text-white shadow-[0_10px_30px_rgba(0,89,41,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <span className="flex items-center gap-3 font-semibold">
                 <ShieldCheck className="size-5 text-amber-300" /> Masuk dengan Akun HRMS THI
@@ -93,33 +108,77 @@ export default function Login() {
               <ArrowRight className="size-5 transition-transform duration-150 group-hover:translate-x-1" />
             </a>
             <p className="mt-2 text-xs text-muted-foreground">
-              SSO aman melalui <span className="font-mono">{config.data?.hrms_url.replace("https://", "") ?? "hrms.thi.web.id"}</span>
+              SSO aman melalui <span className="font-mono">{config.data?.hrms_url.replace("https://", "") || "hrms.thi.web.id"}</span>
             </p>
 
-            {config.data?.google_enabled && (
-              <>
-                <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
-                  <div className="h-px flex-1 bg-border" /> cadangan khusus admin <div className="h-px flex-1 bg-border" />
-                </div>
+            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="h-px flex-1 bg-border" /> login super admin <div className="h-px flex-1 bg-border" />
+            </div>
 
-                <button
-                  type="button"
-                  data-testid="google-sso-login-button"
-                  onClick={() => {
-                    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-                    const redirectUrl = window.location.origin + "/auth/google";
-                    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
-                  }}
-                  className="flex h-12 items-center justify-center gap-3 rounded-2xl border border-border bg-white/60 text-sm font-semibold transition-colors duration-150 hover:bg-white/90 active:scale-[0.98] dark:bg-white/5 dark:hover:bg-white/10"
-                >
-                  <SiGoogle size={16} /> Masuk dengan Google (Admin)
-                </button>
-                <p className="mt-2 text-xs text-muted-foreground">Hanya untuk email admin yang terdaftar di LMS THI, saat HRMS sedang gangguan.</p>
-              </>
-            )}
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                login.mutate();
+              }}
+              data-testid="superadmin-login-form"
+            >
+              <div>
+                <label htmlFor="login-email" className="text-xs font-semibold">Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@domain.sch.id"
+                  className={cn(inputCls, "mt-1")}
+                  data-testid="login-email-input"
+                />
+              </div>
+              <div>
+                <label htmlFor="login-password" className="text-xs font-semibold">Kata Sandi</label>
+                <div className="relative mt-1">
+                  <input
+                    id="login-password"
+                    type={showPw ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi"
+                    className={cn(inputCls, "pr-10")}
+                    data-testid="login-password-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((s) => !s)}
+                    aria-label={showPw ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                    className="absolute inset-y-0 right-2 grid place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+              {login.isError && (
+                <p className="rounded-xl border border-rose-300/60 bg-rose-50/80 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="login-password-error">
+                  {errMsg(login.error, "Email atau kata sandi salah")}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={login.isPending}
+                data-testid="superadmin-login-button"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-white/70 text-sm font-semibold transition-colors duration-150 hover:bg-white active:scale-[0.98] disabled:opacity-60 dark:bg-white/5 dark:hover:bg-white/10"
+              >
+                {login.isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4 text-brand" />}
+                Masuk sebagai Super Admin
+              </button>
+            </form>
 
             {config.data?.mock_mode && (
-              <p className="mt-6 rounded-xl bg-gold-soft/70 p-3 text-xs text-amber-900 dark:text-amber-200" data-testid="mock-mode-note">
+              <p className="mt-5 rounded-xl bg-gold-soft/70 p-3 text-xs text-amber-900 dark:text-amber-200" data-testid="mock-mode-note">
                 <strong>Mode uji coba:</strong> HRMS produksi belum tersambung. Tombol di atas membuka simulasi SSO HRMS untuk memilih akun pegawai contoh.
               </p>
             )}

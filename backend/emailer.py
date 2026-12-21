@@ -1,28 +1,29 @@
-"""Outgoing email: the school's own Gmail SMTP when configured, else Emergent managed email.
+"""Outgoing email via SMTP (default: Gmail SMTP for the school account).
 
-SMTP: only SMTP_APP_PASSWORD (Gmail App Password, requires 2-Step Verification) is needed; SMTP_HOST/PORT/USER/
-FROM_EMAIL default to smtp.gmail.com:587 and ypitunasharapanilahi@gmail.com and can be overridden by env. Gmail personal limit ≈500 messages / 24h.
-Managed fallback sends from hey@emergentagent.com with reply-to the school inbox (≈10 sends / 10 min).
+Configure via Super Admin menu (/admin/integrations) or backend/.env:
+  SMTP_APP_PASSWORD (required — Gmail App Password with 2-Step Verification)
+  SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_FROM_EMAIL / EMAIL_REPLY_TO (optional overrides)
 """
 import asyncio
 import logging
-import os
 import smtplib
 import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
 
-import httpx
-
 from email_guard import _assert_safe_email
+from services.integration_config import get_setting
 
 logger = logging.getLogger(__name__)
-EMAIL_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
 EMAIL_FROM_NAME = "LMS THI"
 EMAIL_REPLY_TO = "ypitunasharapanilahi@gmail.com"
-BILLING_CODES = ("insufficient_credits", "integration_disabled", "daily_limit_reached")
-SMTP_KEYS = ("SMTP_APP_PASSWORD",)  # the only secret; the rest default to the school's Gmail below
-SMTP_DEFAULTS = {"SMTP_HOST": "smtp.gmail.com", "SMTP_PORT": "587", "SMTP_USER": EMAIL_REPLY_TO, "SMTP_FROM_EMAIL": EMAIL_REPLY_TO}
+SMTP_KEYS = ("SMTP_APP_PASSWORD",)
+SMTP_DEFAULTS = {
+    "SMTP_HOST": "smtp.gmail.com",
+    "SMTP_PORT": "587",
+    "SMTP_USER": EMAIL_REPLY_TO,
+    "SMTP_FROM_EMAIL": EMAIL_REPLY_TO,
+}
 
 
 class EmailError(Exception):
@@ -30,11 +31,15 @@ class EmailError(Exception):
 
 
 class EmailPaused(EmailError):
-    """Owner-side state (credits / daily limit / disabled): stop the batch instead of retrying."""
+    """Temporary pause signal to stop the current batch instead of retrying."""
 
 
 def _env(name: str) -> str:
-    return (os.environ.get(name) or "").strip() or SMTP_DEFAULTS.get(name, "")
+    return get_setting(name) or SMTP_DEFAULTS.get(name, "")
+
+
+def reply_to_email() -> str:
+    return get_setting("EMAIL_REPLY_TO") or EMAIL_REPLY_TO
 
 
 def smtp_configured() -> bool:
@@ -42,7 +47,7 @@ def smtp_configured() -> bool:
 
 
 def email_mode() -> str:
-    return "smtp" if smtp_configured() else "managed"
+    return "smtp" if smtp_configured() else "unconfigured"
 
 
 def _send_smtp(to: str, subject: str, html: str) -> None:
@@ -51,7 +56,7 @@ def _send_smtp(to: str, subject: str, html: str) -> None:
     msg = EmailMessage()
     msg["From"] = formataddr((EMAIL_FROM_NAME, _env("SMTP_FROM_EMAIL")))
     msg["To"] = to
-    msg["Reply-To"] = EMAIL_REPLY_TO
+    msg["Reply-To"] = reply_to_email()
     msg["Subject"] = subject
     msg.set_content("Buka email ini dengan aplikasi yang mendukung HTML untuk melihat pengingat LMS THI.")
     msg.add_alternative(html, subtype="html")
@@ -76,38 +81,10 @@ def _send_smtp(to: str, subject: str, html: str) -> None:
         raise EmailError("Server SMTP tidak menerima email, coba lagi nanti.")
 
 
-async def _send_managed(to: str, subject: str, html: str, idempotency_key: str | None) -> None:
-    key = os.environ.get("EMERGENT_EMAIL_KEY")
-    if not key:
-        raise EmailError("Email belum dikonfigurasi")
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME,
-               "contact_email": EMAIL_REPLY_TO}
-    if idempotency_key:
-        payload["idempotency_key"] = idempotency_key
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(f"{EMAIL_BASE.rstrip('/')}/api/v1/email/send", headers={"X-Email-Key": key}, json=payload)
-    if resp.status_code == 202:
-        return
-    try:
-        err = resp.json()
-    except ValueError:
-        err = {}
-    if err.get("code") in BILLING_CODES:
-        logger.warning("Email paused: %s: %s", err.get("code"), err.get("message", ""))
-        raise EmailPaused("Layanan email sementara tidak tersedia (kredit/limit harian akun Emergent)")
-    if resp.status_code == 422:
-        raise EmailError("Alamat email penerima tidak dapat dikirimi")
-    if resp.status_code == 429:
-        raise EmailError("Terlalu banyak email, coba lagi beberapa menit lagi")
-    logger.error("Managed email failed: %s", resp.status_code)
-    raise EmailError("Gagal mengirim email")
-
-
 async def send_email(*, to: str, subject: str, html: str, idempotency_key: str | None = None) -> str:
-    """`html` always comes from a server-side template; `to` from server-side records (G4)."""
+    """`html` always comes from a server-side template; `to` from server-side records."""
     _assert_safe_email(subject, html)
-    if smtp_configured():
-        await asyncio.to_thread(_send_smtp, to, subject, html)
-        return "smtp"
-    await _send_managed(to, subject, html, idempotency_key)
-    return "managed"
+    if not smtp_configured():
+        raise EmailPaused("SMTP Gmail belum dikonfigurasi. Isi App Password di menu Integrasi.")
+    await asyncio.to_thread(_send_smtp, to, subject, html)
+    return "smtp"
