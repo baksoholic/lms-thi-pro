@@ -1,14 +1,16 @@
 services:
   mongo:
-    image: mongo:7
+    # MongoDB 4.4 does not require CPU AVX instructions (compatible with older CPUs/VPS)
+    image: mongo:4.4
     restart: unless-stopped
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 15s
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
 
   backend:
     build: ./backend
