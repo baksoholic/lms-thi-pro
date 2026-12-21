@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 
 from lib.auth import STATE_COOKIE, cookie_secure, create_session, current_user, destroy_session, verify_password
 from lib.db import db
-from models.schemas import AuthConfig, HrmsEmployee, MockAuthorizeIn, PasswordLoginIn, RedirectOut, User, now_utc
+from models.schemas import AuthConfig, PasswordLoginIn, User, now_utc
 from services import hrms_sso
 from services.drive import drive_configured
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 @router.get("/config", response_model=AuthConfig)
 async def auth_config():
     return AuthConfig(
-        mock_mode=hrms_sso.mock_mode(),
+        hrms_ready=hrms_sso.sso_configured(),
         hrms_url=hrms_sso.cfg("HRMS_SSO_URL"),
         password_login_enabled=True,
         drive_enabled=drive_configured(),
@@ -25,7 +25,7 @@ async def auth_config():
 
 @router.post("/login", response_model=User)
 async def password_login(body: PasswordLoginIn, response: Response):
-    """Email + password sign-in (used primarily by Super Admin)."""
+    """Email + password sign-in (Super Admin & password-enabled accounts)."""
     email = body.email.strip().lower()
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(body.password, user.get("password_hash")):
@@ -40,6 +40,8 @@ async def password_login(body: PasswordLoginIn, response: Response):
 
 @router.get("/hrms/login")
 async def hrms_login():
+    if not hrms_sso.sso_configured():
+        return RedirectResponse("/login?error=unconfigured", status_code=302)
     state = await hrms_sso.create_state()
     resp = RedirectResponse(hrms_sso.authorize_url(state), status_code=302)
     resp.set_cookie(STATE_COOKIE, state, max_age=600, httponly=True, secure=cookie_secure(), samesite="lax", path="/api/auth")
@@ -68,26 +70,6 @@ async def hrms_callback(request: Request, code: str = Query(""), state: str = Qu
     resp.delete_cookie(STATE_COOKIE, path="/api/auth", httponly=True, secure=cookie_secure(), samesite="lax")
     await create_session(resp, user["id"])
     return resp
-
-
-@router.get("/hrms/mock/directory", response_model=list[HrmsEmployee])
-async def mock_directory():
-    if not hrms_sso.mock_mode():
-        raise HTTPException(404, "Mock SSO nonaktif")
-    return await db.hrms_directory.find({}, {"_id": 0}).sort([("role", 1), ("unit", 1)]).to_list(200)
-
-
-@router.post("/hrms/mock/authorize", response_model=RedirectOut)
-async def mock_authorize(body: MockAuthorizeIn):
-    if not hrms_sso.mock_mode():
-        raise HTTPException(404, "Mock SSO nonaktif")
-    if not await hrms_sso.state_exists(body.state):
-        raise HTTPException(400, "State tidak valid atau kedaluwarsa, ulangi login")
-    emp = await db.hrms_directory.find_one({"employee_id": body.employee_id}, {"_id": 0})
-    if not emp:
-        raise HTTPException(404, "Pegawai tidak ditemukan di HRMS")
-    code = await hrms_sso.create_mock_code(emp)
-    return RedirectOut(redirect_url=f"/api/auth/hrms/callback?code={code}&state={body.state}")
 
 
 @router.get("/me", response_model=User)

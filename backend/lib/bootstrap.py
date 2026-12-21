@@ -1,4 +1,4 @@
-"""Startup migrations and Super Admin account bootstrap."""
+"""Startup bootstrap for the default Super Admin account."""
 import logging
 import os
 
@@ -10,13 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 async def run_migrations_and_bootstrap() -> None:
-    # 1. Migrate legacy 'admin' role documents to 'superadmin'
-    u_res = await db.users.update_many({"role": "admin"}, {"$set": {"role": "superadmin"}})
-    d_res = await db.hrms_directory.update_many({"role": "admin"}, {"$set": {"role": "superadmin"}})
-    if u_res.modified_count or d_res.modified_count:
-        logger.info("Migrated legacy admin roles: users=%d hrms_directory=%d", u_res.modified_count, d_res.modified_count)
-
-    # 2. Ensure configured superadmin account exists with bcrypt password hash
+    """Ensure the configured Super Admin account exists with a valid bcrypt password hash."""
     email = (os.environ.get("SUPERADMIN_EMAIL") or "").strip().lower()
     password = os.environ.get("SUPERADMIN_PASSWORD") or ""
     full_name = (os.environ.get("SUPERADMIN_NAME") or "Super Admin LMS THI").strip()

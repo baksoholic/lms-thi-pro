@@ -222,49 +222,6 @@ function DynamicFields({
   );
 }
 
-function ToggleRow({
-  label,
-  description,
-  checked,
-  onLabel,
-  offLabel,
-  onToggle,
-  testId,
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  onLabel: string;
-  offLabel: string;
-  onToggle: () => void;
-  testId: string;
-}) {
-  return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white/40 p-3 dark:bg-white/5">
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold">{label}</p>
-        <p className="text-[11px] text-muted-foreground">{description}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={onToggle}
-        data-testid={testId}
-        className={cn(
-          "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors",
-          checked
-            ? "border-emerald-500 bg-emerald-600 text-white"
-            : "border-border bg-white/70 text-muted-foreground dark:bg-white/10",
-        )}
-      >
-        <span className={cn("size-2 rounded-full", checked ? "bg-white" : "bg-muted-foreground/50")} />
-        {checked ? onLabel : offLabel}
-      </button>
-    </div>
-  );
-}
-
 function IntegrationForms({ data }: { data: IntegrationStatus }) {
   const qc = useQueryClient();
   const [values, setValues] = useState<Record<string, string>>(data.values);
@@ -336,8 +293,6 @@ function IntegrationForms({ data }: { data: IntegrationStatus }) {
     return payload;
   };
 
-  const hrmsMock = values.HRMS_MOCK_MODE !== "false";
-
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -345,25 +300,13 @@ function IntegrationForms({ data }: { data: IntegrationStatus }) {
         <GlassCard className="p-5" data-testid="integration-hrms-card">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-2 font-bold"><ShieldCheck className="size-5 text-brand" /> SSO HRMS THI</p>
-            <Pill ok={!data.hrms_mock_mode} on="Produksi" off="Mode simulasi" testId="integration-hrms-mode" />
+            <Pill ok={data.hrms_ready} on="Siap" off="Belum lengkap" testId="integration-hrms-mode" />
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            {data.hrms_mock_mode
-              ? data.hrms_ready
-                ? "Kredensial sudah lengkap. Matikan Mode Simulasi untuk memakai server HRMS produksi."
-                : "Lengkapi URL, Client ID, Client Secret, dan JWT Secret dari tim IT."
-              : "Login memakai server HRMS THI asli."}
+            {data.hrms_ready
+              ? "Konfigurasi SSO HRMS THI lengkap dan siap digunakan untuk login pegawai."
+              : "Lengkapi URL, Client ID, Client Secret, JWT Secret, dan Callback URL dari tim IT."}
           </p>
-
-          <ToggleRow
-            label="Mode Simulasi HRMS"
-            description="Saat aktif, tombol login membuka halaman simulasi /mock-hrms."
-            checked={hrmsMock}
-            onLabel="Simulasi aktif"
-            offLabel="Produksi"
-            onToggle={() => setVal("HRMS_MOCK_MODE", hrmsMock ? "false" : "true")}
-            testId="integration-hrms-mock-toggle"
-          />
 
           <DynamicFields
             fields={HRMS_FIELDS}
@@ -382,7 +325,7 @@ function IntegrationForms({ data }: { data: IntegrationStatus }) {
               type="button"
               className={btnPrimary}
               disabled={save.isPending}
-              onClick={() => save.mutate({ section: "SSO HRMS", payload: buildPayload(HRMS_FIELDS, ["HRMS_MOCK_MODE"]) })}
+              onClick={() => save.mutate({ section: "SSO HRMS", payload: buildPayload(HRMS_FIELDS) })}
               data-testid="integration-hrms-save-btn"
             >
               {savingSection === "SSO HRMS" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Simpan HRMS

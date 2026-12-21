@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from lib.auth import require_superadmin
+from lib.auth import require_admin
 from lib.db import db
 from models.schemas import OfflineTrainingIn, OfflineTrainingOut, User, new_id, now_utc
 from services.progress import log_activity
@@ -17,7 +17,7 @@ def _offline_serial() -> str:
 
 
 @router.get("/users", response_model=list[User])
-async def list_selectable_users(unit: Optional[str] = None, _: dict = Depends(require_superadmin)):
+async def list_selectable_users(unit: Optional[str] = None, _: dict = Depends(require_admin)):
     flt: dict = {"is_active": True}
     if unit:
         flt["unit"] = unit
@@ -25,7 +25,7 @@ async def list_selectable_users(unit: Optional[str] = None, _: dict = Depends(re
 
 
 @router.get("", response_model=list[OfflineTrainingOut])
-async def list_offline_trainings(_: dict = Depends(require_superadmin)):
+async def list_offline_trainings(_: dict = Depends(require_admin)):
     trainings = await db.offline_trainings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     if not trainings:
         return []
@@ -38,7 +38,7 @@ async def list_offline_trainings(_: dict = Depends(require_superadmin)):
 
 
 @router.post("", response_model=OfflineTrainingOut, status_code=201)
-async def create_offline_training(body: OfflineTrainingIn, admin: dict = Depends(require_superadmin)):
+async def create_offline_training(body: OfflineTrainingIn, admin: dict = Depends(require_admin)):
     unique_ids = list(dict.fromkeys(uid.strip() for uid in body.user_ids if uid.strip()))
     if not unique_ids:
         raise HTTPException(422, "Pilih minimal satu peserta pelatihan")
@@ -99,7 +99,7 @@ async def create_offline_training(body: OfflineTrainingIn, admin: dict = Depends
 
 
 @router.delete("/{training_id}")
-async def delete_offline_training(training_id: str, admin: dict = Depends(require_superadmin)):
+async def delete_offline_training(training_id: str, admin: dict = Depends(require_admin)):
     doc = await db.offline_trainings.find_one({"id": training_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Data pelatihan offline tidak ditemukan")

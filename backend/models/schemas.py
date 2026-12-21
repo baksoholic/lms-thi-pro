@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Unit = Literal["TKIT", "SDIT", "SMPIT", "SMAIT"]
-Role = Literal["guru", "superadmin"]
+Role = Literal["guru", "admin", "superadmin"]
 SubmissionStatus = Literal["menunggu_review", "perlu_revisi", "selesai"]
 UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
 
@@ -54,7 +54,7 @@ class RedirectOut(BaseModel):
 
 
 class AuthConfig(BaseModel):
-    mock_mode: bool
+    hrms_ready: bool
     hrms_url: str
     password_login_enabled: bool = True
     drive_enabled: bool
@@ -65,6 +65,14 @@ class PasswordLoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class UserRoleIn(BaseModel):
+    role: Role
+
+
+class UserStatusIn(BaseModel):
+    is_active: bool
+
+
 class ConfigItem(BaseModel):
     name: str
     is_set: bool
@@ -73,7 +81,6 @@ class ConfigItem(BaseModel):
 
 
 class IntegrationStatus(BaseModel):
-    hrms_mock_mode: bool
     hrms_ready: bool
     hrms_items: list[ConfigItem]
     hrms_callback_url: str

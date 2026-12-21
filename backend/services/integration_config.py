@@ -15,7 +15,6 @@ SETTINGS_KEY = "integrations"
 PLACEHOLDER_PREFIXES = ("change-me", "dev-only")
 
 HRMS_KEYS = (
-    "HRMS_MOCK_MODE",
     "HRMS_SSO_URL",
     "HRMS_CLIENT_ID",
     "HRMS_CLIENT_SECRET",

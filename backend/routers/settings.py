@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Re
 from starlette.concurrency import run_in_threadpool
 
 from emailer import email_mode
-from lib.auth import current_user, require_superadmin
+from lib.auth import current_user, require_admin
 from lib.db import db
 from models.schemas import CertificateSettings, CertificateSettingsIn, ReminderPreview, ReminderRunOut, now_utc
 from services.certificate_pdf import render_certificate
@@ -43,18 +43,18 @@ def settings_out(s: dict) -> dict:
 
 
 @router.get("/admin/settings/certificate", response_model=CertificateSettings)
-async def read_certificate_settings(_: dict = Depends(require_superadmin)):
+async def read_certificate_settings(_: dict = Depends(require_admin)):
     return settings_out(await get_settings())
 
 
 @router.put("/admin/settings/certificate", response_model=CertificateSettings)
-async def update_certificate_settings(body: CertificateSettingsIn, _: dict = Depends(require_superadmin)):
+async def update_certificate_settings(body: CertificateSettingsIn, _: dict = Depends(require_admin)):
     await db.settings.update_one({"key": "certificate"}, {"$set": {**body.model_dump(), "updated_at": now_utc()}}, upsert=True)
     return settings_out(await get_settings())
 
 
 @router.post("/admin/settings/signature", response_model=CertificateSettings)
-async def upload_signature(file: UploadFile = File(...), _: dict = Depends(require_superadmin)):
+async def upload_signature(file: UploadFile = File(...), _: dict = Depends(require_admin)):
     ext = SIGNATURE_TYPES.get(file.content_type or "")
     if not ext:
         raise HTTPException(400, "Format tanda tangan harus PNG, JPG, atau WEBP")
@@ -70,7 +70,7 @@ async def upload_signature(file: UploadFile = File(...), _: dict = Depends(requi
 
 
 @router.get("/admin/settings/signature")
-async def signature_image(_: dict = Depends(require_superadmin)):
+async def signature_image(_: dict = Depends(require_admin)):
     s = await get_settings()
     if not s.get("signature_path"):
         raise HTTPException(404, "Belum ada tanda tangan")
@@ -81,7 +81,7 @@ async def signature_image(_: dict = Depends(require_superadmin)):
 @router.get("/certificates/{serial}/pdf")
 async def certificate_pdf(serial: str, request: Request, user: dict = Depends(current_user)):
     cert = await db.certificates.find_one({"serial": serial.strip().upper()}, {"_id": 0})
-    if not cert or (user["role"] != "superadmin" and cert["user_id"] != user["id"]):
+    if not cert or (user["role"] not in ("admin", "superadmin") and cert["user_id"] != user["id"]):
         raise HTTPException(404, "Sertifikat tidak ditemukan")
     s = await get_settings()
     signature = None
@@ -96,7 +96,7 @@ async def certificate_pdf(serial: str, request: Request, user: dict = Depends(cu
 
 
 @router.get("/admin/reminders/preview", response_model=ReminderPreview)
-async def reminders_preview(_: dict = Depends(require_superadmin)):
+async def reminders_preview(_: dict = Depends(require_admin)):
     pending = await pending_reminders()
     last = await db.reminder_runs.find_one({}, {"_id": 0}, sort=[("at", -1)])
     return {"due_date": target_date(), "email_mode": email_mode(),
@@ -106,7 +106,7 @@ async def reminders_preview(_: dict = Depends(require_superadmin)):
 
 
 @router.post("/admin/reminders/run", response_model=ReminderRunOut, status_code=202)
-async def reminders_run_now(request: Request, background: BackgroundTasks, _: dict = Depends(require_superadmin)):
+async def reminders_run_now(request: Request, background: BackgroundTasks, _: dict = Depends(require_admin)):
     run_id = f"manual-{uuid.uuid4()}"
     background.add_task(run_reminders, run_id, public_base(request))
     return {"accepted": True, "run_id": run_id}

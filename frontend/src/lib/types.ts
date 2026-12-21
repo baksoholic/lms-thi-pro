@@ -1,6 +1,6 @@
 // Hand-written mirrors of backend/models/schemas.py — keep in sync.
 export type Unit = "TKIT" | "SDIT" | "SMPIT" | "SMAIT";
-export type Role = "guru" | "superadmin";
+export type Role = "guru" | "admin" | "superadmin";
 export type SubmissionStatus = "menunggu_review" | "perlu_revisi" | "selesai";
 export type GraduationStatus = "belum_mulai" | "berjalan" | "lulus";
 export const UNITS: Unit[] = ["TKIT", "SDIT", "SMPIT", "SMAIT"];
@@ -29,7 +29,7 @@ export interface HrmsEmployee {
 }
 
 export interface RedirectOut { redirect_url: string }
-export interface AuthConfig { mock_mode: boolean; hrms_url: string; password_login_enabled: boolean; drive_enabled: boolean }
+export interface AuthConfig { hrms_ready: boolean; hrms_url: string; password_login_enabled: boolean; drive_enabled: boolean }
 export interface ConfigItem {
   name: string;
   is_set: boolean;
@@ -37,7 +37,6 @@ export interface ConfigItem {
   is_secret?: boolean;
 }
 export interface IntegrationStatus {
-  hrms_mock_mode: boolean;
   hrms_ready: boolean;
   hrms_items: ConfigItem[];
   hrms_callback_url: string;

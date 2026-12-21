@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   state: "Sesi login kedaluwarsa atau tidak valid (validasi keamanan gagal). Silakan ulangi.",
   token: "Token dari HRMS THI tidak dapat diverifikasi. Silakan ulangi atau hubungi tim IT.",
   inactive: "Akun pegawai Anda berstatus tidak aktif di HRMS THI sehingga akses LMS ditolak.",
+  unconfigured: "SSO HRMS THI belum dikonfigurasi oleh Super Admin. Silakan masuk dengan email & kata sandi atau hubungi tim IT.",
 };
 
 export default function Login() {
@@ -85,7 +86,7 @@ export default function Login() {
 
           {/* Right: sign in */}
           <div className="flex flex-col justify-center p-6 sm:p-10">
-            <p className="overline">Portal Guru & Super Admin</p>
+            <p className="overline">Portal Guru, Admin &amp; Super Admin</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight">Assalamu'alaikum</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Masuk menggunakan akun pegawai Anda di HRMS THI. Profil, unit, dan jabatan akan tersinkron otomatis.
@@ -112,7 +113,7 @@ export default function Login() {
             </p>
 
             <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
-              <div className="h-px flex-1 bg-border" /> login super admin <div className="h-px flex-1 bg-border" />
+              <div className="h-px flex-1 bg-border" /> masuk dengan email &amp; kata sandi <div className="h-px flex-1 bg-border" />
             </div>
 
             <form
@@ -121,7 +122,7 @@ export default function Login() {
                 e.preventDefault();
                 login.mutate();
               }}
-              data-testid="superadmin-login-form"
+              data-testid="password-login-form"
             >
               <div>
                 <label htmlFor="login-email" className="text-xs font-semibold">Email</label>
@@ -169,19 +170,13 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={login.isPending}
-                data-testid="superadmin-login-button"
+                data-testid="password-login-button"
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-white/70 text-sm font-semibold transition-colors duration-150 hover:bg-white active:scale-[0.98] disabled:opacity-60 dark:bg-white/5 dark:hover:bg-white/10"
               >
                 {login.isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4 text-brand" />}
-                Masuk sebagai Super Admin
+                Masuk
               </button>
             </form>
-
-            {config.data?.mock_mode && (
-              <p className="mt-5 rounded-xl bg-gold-soft/70 p-3 text-xs text-amber-900 dark:text-amber-200" data-testid="mock-mode-note">
-                <strong>Mode uji coba:</strong> HRMS produksi belum tersambung. Tombol di atas membuka simulasi SSO HRMS untuk memilih akun pegawai contoh.
-              </p>
-            )}
           </div>
         </div>
 

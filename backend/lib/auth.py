@@ -67,6 +67,12 @@ async def current_user(request: Request) -> dict:
     return user
 
 
+async def require_admin(user: dict = Depends(current_user)) -> dict:
+    if user["role"] not in ("admin", "superadmin"):
+        raise HTTPException(403, "Khusus admin atau super admin")
+    return user
+
+
 async def require_superadmin(user: dict = Depends(current_user)) -> dict:
     if user["role"] != "superadmin":
         raise HTTPException(403, "Khusus super admin")

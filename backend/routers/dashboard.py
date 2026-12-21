@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends
 
-from lib.auth import current_user, require_superadmin
+from lib.auth import current_user, require_admin
 from lib.dates import today_iso
 from lib.db import db
 from models.schemas import UNITS, AdminDashboard, GuruDashboard
@@ -46,7 +46,7 @@ async def guru_dashboard(user: dict = Depends(current_user)):
 
 
 @router.get("/admin", response_model=AdminDashboard)
-async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, _: dict = Depends(require_superadmin)):
+async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, _: dict = Depends(require_admin)):
     flt: dict = {"role": "guru"}
     if unit:
         flt["unit"] = unit

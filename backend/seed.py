@@ -41,8 +41,8 @@ IMG = {
 }
 
 DIRECTORY = [
-    ("THI-ADM-001", "Ustadzah Siti Rahmawati, M.Pd.", "siti.rahmawati@thi.sch.id", "SDIT", "Koordinator Pengembangan SDM", "superadmin", True, True),
-    ("THI-ADM-002", "Ustadz Ahmad Fauzi, M.Pd.I.", "ahmad.fauzi@thi.sch.id", "SMPIT", "Fasilitator Pelatihan Guru", "superadmin", True, True),
+    ("THI-ADM-001", "Ustadzah Siti Rahmawati, M.Pd.", "siti.rahmawati@thi.sch.id", "SDIT", "Koordinator Pengembangan SDM", "admin", True, True),
+    ("THI-ADM-002", "Ustadz Ahmad Fauzi, M.Pd.I.", "ahmad.fauzi@thi.sch.id", "SMPIT", "Fasilitator Pelatihan Guru", "admin", True, True),
     ("THI-TK-014", "Ustadzah Nur Aisyah, S.Pd.", "nur.aisyah@thi.sch.id", "TKIT", "Guru Kelas TK B", "guru", True, True),
     ("THI-TK-021", "Ustadzah Fitri Handayani, S.Pd.", "fitri.handayani@thi.sch.id", "TKIT", "Guru Pendamping TK A", "guru", True, False),
     ("THI-SD-032", "Ustadz Muhammad Rizki Pratama, S.Pd.", "rizki.pratama@thi.sch.id", "SDIT", "Wali Kelas 4", "guru", True, True),

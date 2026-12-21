@@ -255,5 +255,5 @@ function AdminDashboard() {
 
 export default function Dashboard() {
   const me = useMe();
-  return me.role === "superadmin" ? <AdminDashboard /> : <GuruDashboard />;
+  return me.role === "admin" || me.role === "superadmin" ? <AdminDashboard /> : <GuruDashboard />;
 }

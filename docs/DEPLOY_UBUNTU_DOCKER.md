@@ -1,103 +1,149 @@
-# Panduan Deploy LMS THI di Ubuntu Server (Docker + GitHub + Cloudflare Tunnel)
+# Panduan Instalasi LMS THI di Ubuntu Server (Docker + GitHub + Cloudflare Tunnel)
 
-## 1. Clone Project dari GitHub
+Target domain produksi: **`https://belajar.thi.web.id`**
+
+---
+
+## Prasyarat di Server Ubuntu
+- Ubuntu Server 22.04 / 24.04
+- **Docker Engine** + **Docker Compose plugin** (`docker compose version`)
+- **Git** (`sudo apt-get update && sudo apt-get install -y git`)
+- Domain `thi.web.id` sudah aktif di **Cloudflare DNS**
+
+---
+
+## Langkah 1 — Pull Source Code dari GitHub
 ```bash
 sudo mkdir -p /opt/lms-thi
 sudo chown -R $USER:$USER /opt/lms-thi
 git clone https://github.com/baksoholic/lms-thi-pro.git /opt/lms-thi
 cd /opt/lms-thi
 ```
+*(Jika repo diset Private, gunakan SSH deploy key atau Personal Access Token GitHub.)*
 
-*(Jika repositori **Private**, gunakan GitHub Personal Access Token atau Deploy Key SSH.)*
+---
 
-## 2. Siapkan File `.env`
+## Langkah 2 — Konfigurasi `.env`
 ```bash
 cp .env.docker.example .env
+```
+Generate dua random secret dulu:
+```bash
+openssl rand -hex 32
+openssl rand -hex 32
+```
+Lalu edit `.env`:
+```bash
 nano .env
 ```
-Isi minimal variabel berikut:
-- `PUBLIC_BASE_URL` dan `CORS_ORIGINS`: domain publik Anda (misal `https://lms.thi.web.id`)
-- `COOKIE_SECURE=true` (karena di balik HTTPS Cloudflare)
-- `SUPERADMIN_EMAIL` dan `SUPERADMIN_PASSWORD` (kata sandi akun Super Admin)
-- `HRMS_JWT_SECRET` dan `WEBHOOK_CRON_SECRET` — generate acak dengan:
-  ```bash
-  openssl rand -hex 32
-  ```
-- `CLOUDFLARE_TUNNEL_TOKEN` (jika memilih menjalankan `cloudflared` via Docker — lihat Langkah 4)
+Pastikan nilai berikut terisi benar:
+```env
+APP_PORT=8080
+PUBLIC_BASE_URL=https://belajar.thi.web.id
+CORS_ORIGINS=https://belajar.thi.web.id
+COOKIE_SECURE=true
+SESSION_TTL_HOURS=8
 
-## 3. Build & Jalankan Stack (MongoDB + Backend + Frontend)
+DB_NAME=lms_thi
+
+SUPERADMIN_EMAIL=ypitunasharapanilahi@gmail.com
+SUPERADMIN_PASSWORD=GANTI_PASSWORD_SUPERADMIN
+SUPERADMIN_NAME=Super Admin LMS THI
+SUPERADMIN_RESET_PASSWORD=false
+
+HRMS_JWT_SECRET=<hasil_openssl_rand_1>
+WEBHOOK_CRON_SECRET=<hasil_openssl_rand_2>
+
+HRMS_SSO_URL=https://hrms.thi.web.id
+HRMS_CLIENT_ID=lms-thi-prod
+HRMS_CLIENT_SECRET=
+HRMS_CALLBACK_URL=https://belajar.thi.web.id/api/auth/hrms/callback
+
+CLOUDFLARE_TUNNEL_TOKEN=
+```
+
+---
+
+## Langkah 3 — Build & Jalankan Docker Compose (MongoDB + Backend + Frontend)
 ```bash
 docker compose up -d --build
 docker compose ps
 ```
-Cek aplikasi secara lokal di server:
+Verifikasi dari terminal server:
 ```bash
 curl -s http://127.0.0.1:8080/api/
-# Output: {"message":"LMS THI API"}
+# Harus membalas: {"message":"LMS THI API"}
 ```
 
-*(Opsional) Isi data demo awal (hanya sekali jika database masih kosong):*
+*(Opsional, hanya jika ingin mengisi 4 kursus contoh & user dummy awal — jalankan sekali saja):*
 ```bash
 docker compose exec backend python seed.py
 ```
 
-## 4. Hubungkan Cloudflare Tunnel
-Pilih salah satu opsi:
+---
 
-### Opsi A — Cloudflared di dalam Docker (Paling Praktis)
-1. Buka **Cloudflare Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel** (Cloudflared).
-2. Beri nama tunnel (misal `lms-thi`), salin **Tunnel Token**.
-3. Masukkan token ke `.env`:
+## Langkah 4 — Setting Cloudflare Tunnel (`belajar.thi.web.id`)
+
+### Cara A — Menggunakan Container `cloudflared` di `docker-compose.yml` (Direkomendasikan)
+1. Buka **Cloudflare Zero Trust Dashboard** (`https://one.dash.cloudflare.com`) → pilih akun Anda.
+2. Masuk ke **Networks** → **Tunnels** → klik **Create a tunnel**.
+3. Pilih **Cloudflared** → beri nama misal `lms-thi-ubuntu` → **Save tunnel**.
+4. Salin **Token** dari perintah instalasi yang muncul (string panjang `eyJhIjoi...`).
+5. Tempel token tersebut ke file `.env` di server Ubuntu:
    ```env
    CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...
    ```
-4. Pada tab **Public Hostname** di Cloudflare Zero Trust:
-   - Subdomain / Domain: `lms.thi.web.id`
-   - Service Type: `HTTP`
-   - URL: **`frontend:80`**
-5. Jalankan dengan profile `tunnel`:
+6. Kembali ke dashboard Cloudflare Tunnel → tab **Public Hostname** → klik **Add a public hostname**:
+   - **Subdomain**: `belajar`
+   - **Domain**: `thi.web.id`
+   - **Service Type**: `HTTP`
+   - **URL**: **`frontend:80`** *(karena berada di jaringan Docker yang sama)*
+   - Simpan (**Save hostname**). Cloudflare otomatis membuat DNS CNAME record untuk `belajar.thi.web.id`.
+7. Jalankan container `cloudflared` di server Ubuntu:
    ```bash
-   docker compose --profile tunnel up -d --build
+   cd /opt/lms-thi
+   docker compose --profile tunnel up -d
+   docker compose logs -f cloudflared
    ```
+   Pastikan muncul log `Registered tunnel connection`.
 
-### Opsi B — Cloudflared Sudah Terinstall di Host Ubuntu
-Pada **Public Hostname** (Zero Trust) atau `/etc/cloudflared/config.yml`:
+### Cara B — Jika `cloudflared` Sudah Terinstall Langsung di Host Ubuntu
+Pada langkah **Public Hostname** di Cloudflare Zero Trust:
+- **Subdomain**: `belajar` | **Domain**: `thi.web.id`
+- **Service Type**: `HTTP` | **URL**: **`127.0.0.1:8080`**
+
+*(Atau bila pakai config lokal `/etc/cloudflared/config.yml`:)*
 ```yaml
 ingress:
-  - hostname: lms.thi.web.id
+  - hostname: belajar.thi.web.id
     service: http://127.0.0.1:8080
   - service: http_status:404
 ```
-Lalu restart:
-```bash
-sudo systemctl restart cloudflared
-```
+Lalu `sudo systemctl restart cloudflared`.
 
-## 5. Login Pertama & Konfigurasi Integrasi
-1. Buka `https://lms.thi.web.id/login`.
-2. Login menggunakan form **Super Admin** (`SUPERADMIN_EMAIL` & `SUPERADMIN_PASSWORD`).
-3. Masuk ke menu **Integrasi** (`/admin/integrations`) untuk mengisi konfigurasi SSO HRMS, Google Drive, dan SMTP Gmail langsung dari UI.
-4. Masuk ke menu **Pengaturan** (`/admin/settings`) untuk mengisi nama, jabatan, dan scan tanda tangan sertifikat PDF.
+---
 
-## 6. Update Aplikasi dari GitHub (Harian)
+## Langkah 5 — Verifikasi & Setup Awal di Browser
+1. Buka **`https://belajar.thi.web.id/login`**.
+2. Login menggunakan form Email & Kata Sandi Super Admin (`ypitunasharapanilahi@gmail.com`).
+3. Buka menu **Integrasi** (`/admin/integrations`, hanya muncul untuk Super Admin):
+   - Masukkan `HRMS_CLIENT_ID`, `HRMS_CLIENT_SECRET`, dan `HRMS_JWT_SECRET` dari tim HRMS.
+   - Opsional: isi kredensial Google Drive & Gmail App Password.
+4. Buka menu **Kelola Pengguna** (`/admin/users`) untuk mengatur peran user (`Guru`, `Admin / Fasilitator`, atau `Super Admin`).
+5. Buka menu **Pengaturan** (`/admin/settings`) untuk mengisi nama, jabatan, dan scan tanda tangan sertifikat PDF.
+
+---
+
+## Update Aplikasi dari GitHub (Saat Ada Perubahan Baru)
 ```bash
 cd /opt/lms-thi
 git pull origin main
-docker compose up -d --build
+docker compose --profile tunnel up -d --build
 ```
-*(Jika memakai profile tunnel: `docker compose --profile tunnel up -d --build`.)*
+*(Gunakan `docker compose up -d --build` jika memakai Cara B.)*
 
-## 7. Cron Pengingat Tenggat H-3 (Opsional)
+## Cron Pengingat Tenggat H-3 (Opsional)
 Tambahkan di `crontab -e` pada server Ubuntu (07.00 WIB = 00.00 UTC):
 ```cron
 0 0 * * * curl -sf -X POST http://127.0.0.1:8080/api/cron/deadline-reminders -H "Authorization: Bearer <WEBHOOK_CRON_SECRET>" > /dev/null 2>&1
-```
-
-## 8. Backup Database & Upload
-```bash
-# Backup MongoDB
-docker compose exec -T mongo mongodump --archive --gzip > backup-mongo-$(date +%F).gz
-
-# Backup folder upload (tanda tangan & berkas tugas lokal)
-docker run --rm -v lms-thi_uploads_data:/data -v $(pwd):/backup alpine tar czf /backup/backup-uploads-$(date +%F).tar.gz -C /data .
 ```
