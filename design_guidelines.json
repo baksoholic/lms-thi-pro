@@ -1,0 +1,296 @@
+{
+  "theme": {
+    "default_mode": "light",
+    "mode_toggle_supported": true,
+    "aesthetic": "Glassmorphism Frosted Glass on Soft Mesh Gradient (Emerald #005929 & Warm Gold #d97706)",
+    "description": "LMS THI (The THI Learning Excellence System - YPI Tunas Harapan Ilahi). Internal teacher training and professional development LMS with modern Indonesian Islamic school prestige, frosted glass translucent cards, soft emerald-gold mesh gradient ambiance, and dual Light Glass and Soft Dark Glass sync."
+  },
+  "typography": {
+    "font_family_heading": "Plus Jakarta Sans, sans-serif",
+    "font_family_body": "Plus Jakarta Sans, sans-serif",
+    "font_family_mono": "JetBrains Mono, monospace",
+    "font_import": "@import \"@fontsource-variable/plus-jakarta-sans\";\n@import \"@fontsource-variable/jetbrains-mono\";",
+    "scale_px": {
+      "display": 52,
+      "h1": 40,
+      "h2": 30,
+      "h3": 22,
+      "h4": 18,
+      "body": 16,
+      "caption": 14
+    },
+    "hierarchy_rules": {
+      "display": "text-4xl sm:text-5xl font-extrabold tracking-tight leading-none",
+      "h1": "text-3xl sm:text-4xl font-bold tracking-tight text-foreground",
+      "h2": "text-2xl sm:text-3xl font-semibold tracking-tight text-foreground",
+      "h3": "text-xl sm:text-2xl font-semibold tracking-normal text-foreground",
+      "h4": "text-lg sm:text-xl font-medium text-foreground",
+      "body": "text-base font-normal leading-relaxed text-foreground",
+      "caption": "text-sm font-normal text-muted-foreground",
+      "overline": "text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400"
+    }
+  },
+  "colors": {
+    "brand_primary": "#005929",
+    "brand_primary_dark": "#00421e",
+    "brand_primary_light": "#107c41",
+    "accent_gold": "#d97706",
+    "accent_gold_light": "#f59e0b",
+    "accent_gold_dark": "#b45309",
+    "accent": "#d97706",
+    "on_accent": "#ffffff",
+    "surfaces": [
+      {
+        "name": "page_light",
+        "kind": "gradient",
+        "contrast_against": "#f0fdf4",
+        "guarantee": "radial-gradient mesh background: from-emerald-50 via-amber-50/40 to-slate-100",
+        "on_bg": "#0f2417",
+        "on_bg_muted": "#335341",
+        "roles": {
+          "link": "#005929",
+          "error": "#b91c1c",
+          "success": "#047857",
+          "warning": "#b45309"
+        }
+      },
+      {
+        "name": "glass_card_light",
+        "kind": "glass",
+        "contrast_against": "#ffffff",
+        "guarantee": "backdrop-blur-xl bg-white/75 border border-white/60 shadow-[0_8px_32px_rgba(0,89,41,0.06)]",
+        "on_bg": "#0d1f14",
+        "on_bg_muted": "#2d4a38",
+        "roles": {
+          "link": "#005929",
+          "error": "#b91c1c",
+          "success": "#047857",
+          "warning": "#b45309",
+          "badge_bg": "#e6f4ea",
+          "badge_text": "#005929"
+        }
+      },
+      {
+        "name": "page_dark",
+        "kind": "gradient",
+        "contrast_against": "#08150e",
+        "guarantee": "deep obsidian mesh background: from-[#04120a] via-[#0a1e12] to-[#050d08]",
+        "on_bg": "#f0fdf4",
+        "on_bg_muted": "#a7f3d0",
+        "roles": {
+          "link": "#34d399",
+          "error": "#f87171",
+          "success": "#34d399",
+          "warning": "#fbbf24"
+        }
+      },
+      {
+        "name": "glass_card_dark",
+        "kind": "glass",
+        "contrast_against": "#0e2417",
+        "guarantee": "backdrop-blur-xl bg-emerald-950/40 border border-emerald-500/20 shadow-[0_8px_32px_rgba(0,0,0,0.35)]",
+        "on_bg": "#ecfdf5",
+        "on_bg_muted": "#a7f3d0",
+        "roles": {
+          "link": "#34d399",
+          "error": "#f87171",
+          "success": "#34d399",
+          "warning": "#fbbf24",
+          "badge_bg": "rgba(4, 120, 87, 0.25)",
+          "badge_text": "#6ee7b7"
+        }
+      },
+      {
+        "name": "sidebar_light",
+        "kind": "glass",
+        "contrast_against": "#ffffff",
+        "guarantee": "backdrop-blur-2xl bg-white/85 border-r border-emerald-900/10",
+        "on_bg": "#0f2417",
+        "on_bg_muted": "#3b5c49"
+      },
+      {
+        "name": "sidebar_dark",
+        "kind": "glass",
+        "contrast_against": "#06130b",
+        "guarantee": "backdrop-blur-2xl bg-emerald-950/60 border-r border-emerald-500/15",
+        "on_bg": "#f0fdf4",
+        "on_bg_muted": "#9ae6b4"
+      },
+      {
+        "name": "hero_split_login",
+        "kind": "solid",
+        "bg": "#005929",
+        "on_bg": "#ffffff",
+        "on_bg_muted": "#e2f7ea",
+        "roles": {
+          "link": "#fef08a",
+          "accent_badge": "#d97706"
+        }
+      },
+      {
+        "name": "certificate_gold_card",
+        "kind": "glass",
+        "contrast_against": "#fffbeb",
+        "guarantee": "bg-gradient-to-br from-amber-50/90 via-emerald-50/80 to-white/90 border-2 border-amber-400/50 backdrop-blur-xl shadow-2xl",
+        "on_bg": "#451a03",
+        "on_bg_muted": "#78350f"
+      }
+    ]
+  },
+  "entry_surfaces": {
+    "/": "Modern split-card login — left hero glass panel with YPI Tunas Harapan Ilahi branding & institutional credentials; right frosted glass panel with primary HRMS THI SSO button, secondary Google admin SSO, and mock employee selector for instant role demoing.",
+    "/login": "Modern split-card login — left hero glass panel with YPI Tunas Harapan Ilahi branding & institutional credentials; right frosted glass panel with primary HRMS THI SSO button, secondary Google admin SSO, and mock employee selector for instant role demoing."
+  },
+  "glassmorphism_system": {
+    "css_classes": {
+      "glass_panel_light": "bg-white/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,89,41,0.06)] rounded-2xl",
+      "glass_panel_dark": "dark:bg-emerald-950/40 dark:backdrop-blur-xl dark:border-emerald-500/20 dark:shadow-[0_8px_30px_rgb(0,0,0,0.35)] rounded-2xl",
+      "glass_interactive": "transition-all duration-200 hover:bg-white/85 dark:hover:bg-emerald-900/50 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0",
+      "glass_input": "bg-white/60 dark:bg-emerald-950/50 backdrop-blur-md border border-emerald-900/15 dark:border-emerald-500/25 focus:ring-2 focus:ring-emerald-600 focus:bg-white dark:focus:bg-emerald-950 text-foreground placeholder:text-muted-foreground",
+      "glass_header": "sticky top-0 z-40 bg-white/75 dark:bg-emerald-950/75 backdrop-blur-xl border-b border-emerald-900/10 dark:border-emerald-500/15",
+      "mesh_background": "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-emerald-100/50 via-amber-50/30 to-slate-50 dark:from-emerald-950/70 dark:via-[#03140a] dark:to-[#020b05]"
+    },
+    "rules": [
+      "Never stack more than 2 frosted blur layers to maintain smooth rendering.",
+      "Always supply a subtle border (1px border-white/50 or border-emerald-500/20) on glass containers to define edges crisply.",
+      "All text within glass surfaces must use high contrast text tokens (#0d1f14 on light glass, #ecfdf5 on dark glass).",
+      "Interactive glass buttons should feature an inner top highlight (inset 0 1px 0 rgba(255,255,255,0.25)) for authentic tactile glass feeling."
+    ]
+  },
+  "layout_and_navigation": {
+    "app_shell": "AppShell wrapper with responsive Glassmorphism Sidebar (collapsible on mobile/tablet via Sheet) + Sticky Glass Topbar (unit selector, quick search, notification badge, Light/Dark toggle, user profile avatar with role switcher dropdown).",
+    "roles": {
+      "GURU": "Participant view: My Courses, Unit Filter (TKIT, SDIT, SMPIT, SMAIT), Course Room with Video/Modules, Assignment Submission, Quiz & Essay with AI Feedback, Timed Final Exam, Certificate Card, Personal Progress KPIs.",
+      "ADMIN": "Fasilitator/Admin view: Cross-Unit Training Analytics (TKIT/SDIT/SMPIT/SMAIT), Course & Module CRUD, Quiz/Test Builder, Assignment Grading Queue (Grade + Feedback), Participant Progress Tracking & CSV/PDF Export."
+    },
+    "grid_structure": {
+      "kpi_bar": "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6",
+      "dashboard_main": "grid grid-cols-1 lg:grid-cols-12 gap-6",
+      "course_detail": "grid grid-cols-1 lg:grid-cols-12 gap-8"
+    }
+  },
+  "key_components": [
+    {
+      "name": "AuthSplitCard",
+      "path": "src/components/auth/AuthSplitCard.tsx",
+      "description": "Split-card login with THI emerald brand showcase on left and SSO HRMS THI (hrms.thi.web.id) + Google SSO + Quick Mock Employee Picker (Guru SDIT, Guru SMAIT, Admin Fasilitator, Kepala Unit) on right."
+    },
+    {
+      "name": "GlassSidebar",
+      "path": "src/components/layout/GlassSidebar.tsx",
+      "description": "Frosted glass navigation sidebar with Unit badge (YPI Tunas Harapan Ilahi), role indicator, and smooth active tab highlight."
+    },
+    {
+      "name": "GlassTopbar",
+      "path": "src/components/layout/GlassTopbar.tsx",
+      "description": "Sticky top bar with global unit filter (Semua, TKIT, SDIT, SMPIT, SMAIT), search bar, theme toggle, and user dropdown with instant role switcher."
+    },
+    {
+      "name": "KPIGlassCard",
+      "path": "src/components/dashboard/KPIGlassCard.tsx",
+      "description": "Metric card with frosted glass background, emerald/gold gradient icon badge, trend pill, and crisp typography."
+    },
+    {
+      "name": "CourseProgressCard",
+      "path": "src/components/courses/CourseProgressCard.tsx",
+      "description": "Course item card with thumbnail, unit tag (TKIT/SDIT/SMPIT/SMAIT), meeting progress bar, deadline countdown, and direct continue CTA."
+    },
+    {
+      "name": "VideoModulePlayer",
+      "path": "src/components/courses/VideoModulePlayer.tsx",
+      "description": "Responsive video container with support for YouTube / Google Drive / Vimeo embed tabs, timestamp notes, and 'Tandai Selesai' action."
+    },
+    {
+      "name": "AssignmentSubmitModal",
+      "path": "src/components/assignments/AssignmentSubmitModal.tsx",
+      "description": "File upload dropzone (PDF/DOCX/PPTX/Image), status badge (Belum Dikumpulkan / Menunggu Review / Perlu Revisi / Selesai), grade display, and facilitator feedback box."
+    },
+    {
+      "name": "ModuleQuizEngine",
+      "path": "src/components/quiz/ModuleQuizEngine.tsx",
+      "description": "Interactive quiz with Multiple Choice & Short Essay questions, live answer state, and Instant AI feedback simulation for essay answers with tips and grading."
+    },
+    {
+      "name": "FinalExamWithTimer",
+      "path": "src/components/quiz/FinalExamWithTimer.tsx",
+      "description": "Timed final assessment with sticky countdown clock, passing score threshold (>=75), retake limit counter, auto-grading modal, and instant certificate unlock upon 'Lulus'."
+    },
+    {
+      "name": "CertificateGlassCard",
+      "path": "src/components/certificates/CertificateGlassCard.tsx",
+      "description": "Prestigious gold-framed digital certificate card for teachers who passed final test, with QR code verify mock, serial number, and Print/Download action."
+    },
+    {
+      "name": "AdminAnalyticsPanel",
+      "path": "src/components/admin/AdminAnalyticsPanel.tsx",
+      "description": "Admin overview with Recharts completion bar chart per unit (TKIT/SDIT/SMPIT/SMAIT), average scores, and assignment grading queue with feedback drawer."
+    },
+    {
+      "name": "CourseBuilderDrawer",
+      "path": "src/components/admin/CourseBuilderDrawer.tsx",
+      "description": "Admin drawer to add/edit courses, create modules, upload materials, and configure quiz passing grade."
+    }
+  ],
+  "motion_and_interactions": {
+    "library": "motion/react",
+    "page_transition": "initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}",
+    "card_hover": "hover:scale-[1.015] hover:shadow-xl transition-all duration-200",
+    "button_press": "active:scale-95 transition-transform duration-100",
+    "stagger_list": "container variants with staggerChildren: 0.05",
+    "timer_pulse": "animate-pulse for remaining time < 5 minutes in final exam"
+  },
+  "accessibility": {
+    "contrast_standard": "APCA & WCAG AA (Minimum 4.5:1 for body and labels against glass backdrop)",
+    "focus_states": "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-emerald-400",
+    "screen_reader": "Aria labels on all icon buttons, progress bars with aria-valuenow, modal dialogs with proper DialogTitle",
+    "reduced_motion": "Wrap custom motion in useReducedMotion or use standard CSS media queries"
+  },
+  "image_urls": {
+    "login_hero_banner": {
+      "url": "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwzfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwdHJhaW5pbmd8ZW58MHx8fHwxNzk3NzMyNDgxfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Pelatihan Guru dan Tenaga Pendidik YPI Tunas Harapan Ilahi",
+      "category": "hero_login"
+    },
+    "teacher_collaborative": {
+      "url": "https://images.unsplash.com/photo-1509062522246-3755977927d7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwxfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwdHJhaW5pbmd8ZW58MHx8fHwxNzk3NzMyNDgxfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Suasana Kelas dan Pelatihan Guru Interaktif",
+      "category": "course_thumbnail"
+    },
+    "indonesian_classroom": {
+      "url": "https://images.unsplash.com/photo-1589104760192-ccab0ce0d90f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHxpbmRvbmVzaWElMjB0ZWFjaGVyJTIwbGVhcm5pbmd8ZW58MHx8fHwxNzk3NzMyNDgwfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Guru Berhijab dalam Sesi Pembelajaran Aktif",
+      "category": "avatar_teacher"
+    },
+    "teacher_mentorship": {
+      "url": "https://images.unsplash.com/photo-1577896851231-70ef18881754?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwyfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwdHJhaW5pbmd8ZW58MHx8fHwxNzk3NzMyNDgxfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Fasilitator Pelatihan Pedagogik THI",
+      "category": "course_thumbnail"
+    },
+    "islamic_education_ambiance": {
+      "url": "https://images.unsplash.com/photo-1712249239085-2161afc54d60?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHwyfHxpc2xhbWljJTIwc2Nob29sJTIwZWR1Y2F0aW9ufGVufDB8fHx8MTc5NzczMjQ4MHww&ixlib=rb-4.1.0&q=85",
+      "description": "Nilai-Nilai Keislaman & Keteladanan Pendidik THI",
+      "category": "course_thumbnail_islamic"
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. PALETTE & BRAND: Emerald Green #005929 as primary brand identity, Warm Gold #d97706 as accent. Apply them faithfully across buttons, badges, active tabs, and chart highlights.",
+    "2. GLASSMORPHISM AESTHETIC: Build frosted glass cards with `backdrop-blur-xl bg-white/75 dark:bg-emerald-950/40 border border-white/60 dark:border-emerald-500/20` over a soft mesh gradient page background.",
+    "3. DUAL THEME SYNC: Use `next-themes` (or React state context) for Light Glass and Soft Dark Glass toggle, with instantaneous synchronization across all dashboard panels, tables, and dialogs.",
+    "4. SPLIT-CARD LOGIN: The login page must feature a modern split card. Left side: THI Learning Excellence branding, badge, and quote. Right side: 'Masuk dengan Akun HRMS THI' (SSO to hrms.thi.web.id) primary button + Google SSO backup + Mock Employee Selector for instant testing (Guru TKIT, Guru SDIT, Guru SMPIT, Guru SMAIT, Admin Fasilitator).",
+    "5. DUAL ROLES (Guru & Admin): Guru role accesses my courses, video player, assignment upload, quizzes with AI feedback, final exam with timer & certificate. Admin/Fasilitator role accesses multi-unit analytics (TKIT/SDIT/SMPIT/SMAIT), course CRUD, assignment grading with feedback, and participant scorecards.",
+    "6. ASSIGNMENT WORKFLOW: Four distinct status badges: 'Belum Dikumpulkan' (amber), 'Menunggu Review' (blue), 'Perlu Revisi' (rose), and 'Selesai' (emerald). Allow file drag-and-drop simulation (PDF, DOCX, PPTX).",
+    "7. QUIZ & ESSAY WITH AI FEEDBACK: Provide Multiple Choice questions with instant score tally + Short Essay questions with simulated AI feedback analyzing pedagogy rubrics.",
+    "8. FINAL EXAM & CERTIFICATE: Timer with countdown (e.g. 30 mins), passing grade >=75, retake limit tracking, and instant unlock of a prestigious gold-bordered digital Certificate Card with download/print button.",
+    "9. TEST IDS: Every button, link, form input, filter, modal trigger, and table row MUST have descriptive `data-testid` attributes (e.g., `data-testid=\"hrms-sso-login-button\"`, `data-testid=\"unit-filter-sdit\"`, `data-testid=\"submit-assignment-btn\"`, `data-testid=\"theme-toggle-btn\"`).",
+    "10. LOCALE & LANGUAGE: All UI copy must be in natural, professional Indonesian (Bahasa Indonesia) suited for Islamic school educators (YPI Tunas Harapan Ilahi)."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Avoid AI slop: Do not use generic flat grey boxes or harsh pure black backgrounds. Always tint backgrounds with rich emerald/forest tones.",
+    "No universal transitions (never `transition: all`). Use specific transitions like `transition-colors`, `transition-transform`, `transition-opacity`.",
+    "Never center-align the whole app container. Maintain left-aligned, structured typography with natural reading flow.",
+    "All interactive controls must have hover, active, and focus-visible states.",
+    "Toast notifications must use `sonner` via `toast.success()`, `toast.error()`, `toast.info()`.",
+    "Data visualization charts must use `recharts` with emerald, amber, and teal gradients.",
+    "Ensure all dialogs, select dropdowns, and popovers have solid or high-opacity frosted glass backgrounds to prevent unreadable text overlap."
+  ]
+}

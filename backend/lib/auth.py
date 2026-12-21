@@ -1,0 +1,59 @@
+"""Session handling: opaque random token in an HttpOnly cookie, sha256 hash stored in Mongo."""
+import hashlib
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, HTTPException, Request, Response
+
+from lib.db import db
+
+SESSION_COOKIE = "lms_session"
+STATE_COOKIE = "hrms_oauth_state"
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def cookie_secure() -> bool:
+    return (os.environ.get("COOKIE_SECURE") or "true").strip().lower() not in ("0", "false", "no")
+
+
+async def create_session(response: Response, user_id: str) -> None:
+    token = secrets.token_urlsafe(32)
+    hours = int(os.environ.get("SESSION_TTL_HOURS", "8"))
+    expires = datetime.now(timezone.utc) + timedelta(hours=hours)
+    await db.sessions.insert_one({"token_hash": _hash(token), "user_id": user_id, "expires_at": expires})
+    response.set_cookie(SESSION_COOKIE, token, max_age=hours * 3600, httponly=True,
+                        secure=cookie_secure(), samesite="lax", path="/")
+
+
+async def destroy_session(request: Request, response: Response) -> None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        await db.sessions.delete_one({"token_hash": _hash(token)})
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
+
+
+async def current_user(request: Request) -> dict:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(401, "Belum masuk")
+    session = await db.sessions.find_one({"token_hash": _hash(token)})
+    if not session or _aware(session["expires_at"]) < datetime.now(timezone.utc):
+        raise HTTPException(401, "Sesi berakhir")
+    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0})
+    if not user or not user.get("is_active", False):
+        raise HTTPException(403, "Akun tidak aktif")
+    return user
+
+
+async def require_admin(user: dict = Depends(current_user)) -> dict:
+    if user["role"] != "admin":
+        raise HTTPException(403, "Khusus admin / fasilitator")
+    return user

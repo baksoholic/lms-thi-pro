@@ -1,0 +1,411 @@
+"""Pydantic v2 schemas. Every model here has a hand-written TS twin in frontend/src/lib/types.ts."""
+import uuid
+from datetime import datetime, timezone
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+Unit = Literal["TKIT", "SDIT", "SMPIT", "SMAIT"]
+Role = Literal["guru", "admin"]
+SubmissionStatus = Literal["menunggu_review", "perlu_revisi", "selesai"]
+UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+# ---------- users ----------
+class User(BaseModel):
+    id: str = Field(default_factory=new_id)
+    employee_id: str
+    full_name: str
+    email: str
+    unit: Unit
+    position: str
+    role: Role
+    is_active: bool = True
+    last_login_at: Optional[datetime] = None
+
+
+class HrmsEmployee(BaseModel):
+    """Simulated HRMS directory record (mock SSO only)."""
+    employee_id: str
+    full_name: str
+    email: str
+    unit: Unit
+    position: str
+    role: Role
+    is_active: bool
+    provisioned: bool = False
+
+
+class MockAuthorizeIn(BaseModel):
+    state: str
+    employee_id: str
+
+
+class RedirectOut(BaseModel):
+    redirect_url: str
+
+
+class AuthConfig(BaseModel):
+    mock_mode: bool
+    hrms_url: str
+    google_enabled: bool
+    drive_enabled: bool
+
+
+class GoogleSessionIn(BaseModel):
+    session_id: str = Field(min_length=4)
+
+
+class ConfigItem(BaseModel):
+    name: str
+    is_set: bool
+
+
+class IntegrationStatus(BaseModel):
+    hrms_mock_mode: bool
+    hrms_ready: bool
+    hrms_items: list[ConfigItem]
+    hrms_callback_url: str
+    drive_configured: bool
+    drive_items: list[ConfigItem]
+    google_admin_login: bool
+    admin_emails: list[str]
+    email_mode: Literal["smtp", "managed"]
+    smtp_items: list[ConfigItem]
+    reply_to: str
+
+
+class DriveCheck(BaseModel):
+    ok: bool
+    message: str
+    folder_link: Optional[str] = None
+
+
+class CertificateVerify(BaseModel):
+    valid: bool
+    serial: str
+    user_name: str
+    unit: str
+    course_title: str
+    score: int
+    issued_at: datetime
+
+
+class CertificateSettingsIn(BaseModel):
+    signer_name: str = Field(min_length=3, max_length=120)
+    signer_title: str = Field(min_length=3, max_length=160)
+
+
+class CertificateSettings(CertificateSettingsIn):
+    has_signature: bool
+    updated_at: Optional[datetime] = None
+
+
+class ReminderRecipient(BaseModel):
+    full_name: str
+    email: str
+    unit: str
+    items: list[str]
+
+
+class ReminderRun(BaseModel):
+    run_id: str
+    due_date: str
+    sent: int
+    skipped: int
+    failed: int
+    note: Optional[str] = None
+    at: datetime
+
+
+class ReminderPreview(BaseModel):
+    due_date: str
+    email_mode: Literal["smtp", "managed"]
+    recipients: list[ReminderRecipient]
+    last_run: Optional[ReminderRun] = None
+
+
+class ReminderRunOut(BaseModel):
+    accepted: bool
+    run_id: str
+
+
+# ---------- courses ----------
+class Question(BaseModel):
+    id: str = Field(default_factory=new_id)
+    type: Literal["mcq", "essay"] = "mcq"
+    prompt: str
+    options: list[str] = []
+    correct_index: Optional[int] = None
+    explanation: str = ""
+    model_answer: str = ""
+
+
+class PublicQuestion(BaseModel):
+    id: str
+    type: Literal["mcq", "essay"]
+    prompt: str
+    options: list[str] = []
+
+
+class Assignment(BaseModel):
+    title: str
+    instructions: str = ""
+    due_date: Optional[str] = None  # YYYY-MM-DD
+
+
+class Module(BaseModel):
+    id: str = Field(default_factory=new_id)
+    title: str
+    description: str = ""
+    video_url: str = ""
+    content: str = ""
+    duration_minutes: int = 15
+    assignment: Optional[Assignment] = None
+    quiz: list[Question] = []
+
+
+class CourseIn(BaseModel):
+    title: str = Field(min_length=3)
+    description: str = ""
+    category: str = "Pedagogik"
+    units: list[Unit] = Field(min_length=1)
+    thumbnail: str = ""
+    passing_grade: int = Field(default=75, ge=1, le=100)
+    max_attempts: int = Field(default=3, ge=1, le=10)
+    final_duration_minutes: int = Field(default=20, ge=1, le=180)
+    deadline: Optional[str] = None
+    is_active: bool = True
+    modules: list[Module] = []
+    final_questions: list[Question] = []
+
+
+class Course(CourseIn):
+    id: str = Field(default_factory=new_id)
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class CourseSummary(BaseModel):
+    id: str
+    title: str
+    description: str
+    category: str
+    units: list[str]
+    thumbnail: str
+    deadline: Optional[str]
+    is_active: bool
+    module_count: int
+    completed_modules: int
+    progress: int
+    graduation_status: Literal["belum_mulai", "berjalan", "lulus"]
+    best_final_score: Optional[int] = None
+
+
+class FileMeta(BaseModel):
+    filename: str
+    content_type: str
+    size: int
+    storage: Literal["google_drive", "app_storage"]
+    drive_file_id: Optional[str] = None
+    drive_link: Optional[str] = None
+
+
+class Submission(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_unit: str
+    course_id: str
+    course_title: str
+    module_id: str
+    module_title: str
+    assignment_title: str
+    file: FileMeta
+    note: str = ""
+    status: SubmissionStatus
+    grade: Optional[int] = None
+    feedback: str = ""
+    submitted_at: datetime
+    reviewed_at: Optional[datetime] = None
+
+
+class ModuleView(BaseModel):
+    id: str
+    title: str
+    description: str
+    video_url: str
+    content: str
+    duration_minutes: int
+    assignment: Optional[Assignment]
+    quiz: list[PublicQuestion]
+    completed: bool
+    submission: Optional[Submission]
+    quiz_best: Optional[int]
+    quiz_attempts: int
+
+
+class Certificate(BaseModel):
+    id: str
+    serial: str
+    user_id: str
+    user_name: str
+    employee_id: str
+    unit: str
+    course_id: str
+    course_title: str
+    score: int
+    issued_at: datetime
+
+
+class Requirements(BaseModel):
+    materials_done: bool
+    assignments_done: bool
+    final_passed: bool
+
+
+class ActiveAttempt(BaseModel):
+    id: str
+    expires_at: datetime
+
+
+class CourseDetail(CourseSummary):
+    passing_grade: int
+    max_attempts: int
+    final_duration_minutes: int
+    final_question_count: int
+    final_attempts_used: int
+    requirements: Requirements
+    modules: list[ModuleView]
+    certificate: Optional[Certificate]
+    active_attempt: Optional[ActiveAttempt]
+
+
+# ---------- learning ----------
+class QuizSubmitIn(BaseModel):
+    answers: dict[str, str]  # question_id -> option index (as string) or essay text
+
+
+class QuestionResult(BaseModel):
+    question_id: str
+    type: Literal["mcq", "essay"]
+    correct: Optional[bool]
+    score: Optional[int]
+    feedback: str
+    correct_index: Optional[int] = None
+    model_answer: str = ""
+
+
+class QuizResult(BaseModel):
+    score: int
+    attempts: int
+    results: list[QuestionResult]
+
+
+class FinalStart(BaseModel):
+    attempt_id: str
+    started_at: datetime
+    expires_at: datetime
+    duration_minutes: int
+    passing_grade: int
+    attempts_used: int
+    max_attempts: int
+    questions: list[PublicQuestion]
+
+
+class FinalSubmitIn(BaseModel):
+    answers: dict[str, str]
+
+
+class FinalResult(BaseModel):
+    score: int
+    passed: bool
+    correct_count: int
+    total: int
+    attempts_used: int
+    max_attempts: int
+    graduation_status: Literal["belum_mulai", "berjalan", "lulus"]
+    certificate: Optional[Certificate]
+
+
+class ReviewIn(BaseModel):
+    status: Literal["perlu_revisi", "selesai"]
+    grade: Optional[int] = Field(default=None, ge=0, le=100)
+    feedback: str = ""
+
+
+# ---------- dashboards ----------
+class Activity(BaseModel):
+    id: str
+    kind: Literal["module", "submission", "quiz", "final", "certificate", "review"]
+    text: str
+    at: datetime
+
+
+class Deadline(BaseModel):
+    course_id: str
+    course_title: str
+    label: str
+    due_date: str
+    kind: Literal["assignment", "course"]
+
+
+class GuruKpis(BaseModel):
+    active_courses: int
+    avg_progress: int
+    pending_reviews: int
+    avg_test_score: Optional[int]
+    graduated_courses: int
+
+
+class GuruDashboard(BaseModel):
+    today: str
+    kpis: GuruKpis
+    courses: list[CourseSummary]
+    deadlines: list[Deadline]
+    activities: list[Activity]
+
+
+class AdminKpis(BaseModel):
+    active_courses: int
+    total_teachers: int
+    avg_progress: int
+    pending_reviews: int
+    avg_test_score: Optional[int]
+    graduated: int
+
+
+class UnitStat(BaseModel):
+    unit: str
+    teachers: int
+    avg_progress: int
+    avg_score: Optional[int]
+    graduated: int
+
+
+class TeacherRow(BaseModel):
+    id: str
+    full_name: str
+    employee_id: str
+    unit: str
+    position: str
+    avg_progress: int
+    graduated: int
+    avg_score: Optional[int]
+    last_login_at: Optional[datetime]
+
+
+class AdminDashboard(BaseModel):
+    today: str
+    kpis: AdminKpis
+    units: list[UnitStat]
+    teachers: list[TeacherRow]
+    pending: list[Submission]
+    activities: list[Activity]
