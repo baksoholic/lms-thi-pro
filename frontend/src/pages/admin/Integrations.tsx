@@ -42,14 +42,29 @@ const HRMS_FIELDS: FieldSpec[] = [
     key: "HRMS_CALLBACK_URL",
     label: "Redirect URI / Callback URL",
     type: "url",
-    placeholder: "http://localhost:3000/api/auth/hrms/callback",
+    placeholder: "https://belajar.thi.web.id/api/auth/hrms/callback",
     help: "Daftarkan URL ini sebagai Redirect URI di sisi server HRMS THI.",
     copyable: true,
+  },
+  {
+    key: "HRMS_TRAINING_SYNC_URL",
+    label: "Endpoint Sinkronisasi Pelatihan HRMS (opsional)",
+    type: "url",
+    placeholder: "https://hrms.thi.web.id/api/integrations/lms/trainings",
+    help: "Kosongkan agar otomatis memakai {HRMS_SSO_URL}/api/integrations/lms/trainings.",
+  },
+  {
+    key: "HRMS_SYNC_SECRET",
+    label: "Secret Key Sinkronisasi Pelatihan HRMS",
+    type: "password",
+    secret: true,
+    placeholder: "Bearer / X-LMS-Secret untuk mengirim riwayat pelatihan ke HRMS",
+    help: "Diperlukan agar sertifikat selesai otomatis terkirim ke Riwayat Pelatihan Pegawai di HRMS.",
   },
 ];
 
 const DRIVE_FIELDS: FieldSpec[] = [
-  { key: "GOOGLE_OAUTH_CLIENT_ID", label: "OAuth Client ID", placeholder: "xxxx.apps.googleusercontent.com" },
+  { key: "GOOGLE_OAUTH_CLIENT_ID", label: "OAuth Client ID (Dipakai juga untuk Login Google)", placeholder: "xxxx.apps.googleusercontent.com" },
   { key: "GOOGLE_OAUTH_CLIENT_SECRET", label: "OAuth Client Secret", type: "password", secret: true, placeholder: "Masukkan client secret Google" },
   { key: "GOOGLE_DRIVE_REFRESH_TOKEN", label: "Refresh Token Akun Sekolah", type: "password", secret: true, placeholder: "1//0g..." },
   {
@@ -341,8 +356,11 @@ function IntegrationForms({ data }: { data: IntegrationStatus }) {
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {data.drive_configured
-              ? "Tugas baru diunggah ke Google Drive akun sekolah."
-              : "Tugas tersimpan di penyimpanan aplikasi sampai kredensial OAuth diisi."}
+              ? "Tugas baru diunggah ke Google Drive akun sekolah. OAuth Client ID & Secret yang sama juga mengaktifkan tombol Login & Verifikasi Google."
+              : "Tugas tersimpan di penyimpanan aplikasi sampai kredensial OAuth diisi. Mengisi OAuth Client ID & Secret juga mengaktifkan Login Google."}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Authorized Redirect URI untuk Login Google: <code className="rounded bg-white/60 px-1.5 py-0.5 font-mono dark:bg-white/10">{window.location.origin}/api/auth/google/callback</code>
           </p>
 
           <DynamicFields

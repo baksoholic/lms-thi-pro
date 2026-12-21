@@ -54,6 +54,13 @@ async def destroy_session(request: Request, response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
 
 
+def serialize_user(doc: dict) -> dict:
+    """Strip password_hash and expose safe account-security flags."""
+    out = {k: v for k, v in doc.items() if k != "password_hash"}
+    out["has_password"] = bool(doc.get("password_hash"))
+    return out
+
+
 async def current_user(request: Request) -> dict:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -61,9 +68,15 @@ async def current_user(request: Request) -> dict:
     session = await db.sessions.find_one({"token_hash": _hash(token)})
     if not session or _aware(session["expires_at"]) < datetime.now(timezone.utc):
         raise HTTPException(401, "Sesi berakhir")
-    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0, "password_hash": 0})
+    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0})
     if not user or not user.get("is_active", False):
         raise HTTPException(403, "Akun tidak aktif")
+    return serialize_user(user)
+
+
+async def require_analytics(user: dict = Depends(current_user)) -> dict:
+    if user["role"] not in ("viewer", "admin", "superadmin"):
+        raise HTTPException(403, "Khusus viewer, admin, atau super admin")
     return user
 
 

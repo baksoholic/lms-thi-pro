@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from lib.auth import require_admin
 from lib.db import db
 from models.schemas import OfflineTrainingIn, OfflineTrainingOut, User, new_id, now_utc
+from services.hrms_sync import sync_certificate_to_hrms
 from services.progress import log_activity
 
 router = APIRouter(prefix="/admin/offline-trainings", tags=["offline-trainings"])
@@ -83,7 +84,9 @@ async def create_offline_training(body: OfflineTrainingIn, admin: dict = Depends
             "duration_hours": training["duration_hours"],
         }
         await db.certificates.insert_one(cert.copy())
-        certs.append(cert)
+        await sync_certificate_to_hrms(cert)
+        saved_cert = await db.certificates.find_one({"serial": serial}, {"_id": 0}) or cert
+        certs.append(saved_cert)
         await log_activity(
             u["id"],
             "certificate",

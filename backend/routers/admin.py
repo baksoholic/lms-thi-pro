@@ -1,26 +1,39 @@
 import re
+import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from emailer import EMAIL_REPLY_TO, SMTP_DEFAULTS, email_mode, reply_to_email
-from lib.auth import require_admin, require_superadmin
+from lib.auth import hash_password, require_admin, require_superadmin, serialize_user
 from lib.db import db
 from models.schemas import (Course, CourseIn, DriveCheck, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
-                            Submission, User, UserRoleIn, UserStatusIn, now_utc)
+                            Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, new_id, now_utc)
 from services import hrms_sso
 from services.drive import check_drive, drive_configured, reset_token_cache
+from services.hrms_sync import sync_certificate_to_hrms
 from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_updated_at,
                                          load_integration_config, public_values, save_integration_config,
                                          setting_meta)
 from services.progress import ensure_certificate, log_activity, submission_out
+from storage import APP_NAME, put_object
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 STATUS_LABEL = {"perlu_revisi": "Perlu Revisi", "selesai": "Selesai"}
-HRMS_STATUS_KEYS = ("HRMS_SSO_URL", "HRMS_CLIENT_ID", "HRMS_CLIENT_SECRET", "HRMS_JWT_SECRET", "HRMS_CALLBACK_URL")
-URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL")
+HRMS_STATUS_KEYS = (
+    "HRMS_SSO_URL",
+    "HRMS_CLIENT_ID",
+    "HRMS_CLIENT_SECRET",
+    "HRMS_JWT_SECRET",
+    "HRMS_CALLBACK_URL",
+    "HRMS_TRAINING_SYNC_URL",
+    "HRMS_SYNC_SECRET",
+)
+URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL", "HRMS_TRAINING_SYNC_URL")
 EMAIL_KEYS = ("SMTP_USER", "SMTP_FROM_EMAIL", "EMAIL_REPLY_TO")
+THUMBNAIL_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
 
 
 async def _build_integration_status() -> dict:
@@ -100,6 +113,14 @@ async def drive_check(_: dict = Depends(require_superadmin)):
     return await check_drive()
 
 
+@router.post("/certificates/{serial}/sync-hrms")
+async def sync_certificate_hrms(serial: str, _: dict = Depends(require_admin)):
+    cert = await db.certificates.find_one({"serial": serial.strip().upper()}, {"_id": 0})
+    if not cert:
+        raise HTTPException(404, "Sertifikat tidak ditemukan")
+    return await sync_certificate_to_hrms(cert)
+
+
 # ---------- Super Admin: User & Role Management ----------
 @router.get("/users", response_model=list[User])
 async def list_users(unit: Optional[str] = None, role: Optional[str] = None, q: Optional[str] = None,
@@ -116,12 +137,45 @@ async def list_users(unit: Optional[str] = None, role: Optional[str] = None, q: 
             {"employee_id": {"$regex": pat, "$options": "i"}},
             {"email": {"$regex": pat, "$options": "i"}},
         ]
-    return await db.users.find(flt, {"_id": 0, "password_hash": 0}).sort([("role", -1), ("full_name", 1)]).to_list(2000)
+    docs = await db.users.find(flt, {"_id": 0}).sort([("role", -1), ("full_name", 1)]).to_list(2000)
+    return [serialize_user(d) for d in docs]
+
+
+@router.post("/users", response_model=User, status_code=201)
+async def create_user(body: UserCreateIn, admin: dict = Depends(require_superadmin)):
+    email = body.email.strip().lower()
+    emp_id = body.employee_id.strip()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(409, "Email sudah terdaftar")
+    if await db.users.find_one({"employee_id": emp_id}):
+        raise HTTPException(409, "NIP / ID Pegawai sudah terdaftar")
+    if body.password and len(body.password) < 8:
+        raise HTTPException(422, "Kata sandi minimal 8 karakter")
+
+    now = now_utc()
+    doc = {
+        "id": new_id(),
+        "employee_id": emp_id,
+        "full_name": body.full_name.strip(),
+        "email": email,
+        "unit": body.unit,
+        "position": body.position.strip(),
+        "role": body.role,
+        "is_active": body.is_active,
+        "created_at": now,
+        "updated_at": now,
+        "last_login_at": None,
+    }
+    if body.password:
+        doc["password_hash"] = hash_password(body.password)
+    await db.users.insert_one(doc.copy())
+    await log_activity(admin["id"], "module", f"Menambahkan pengguna {doc['full_name']} ({doc['role']})")
+    return User(**serialize_user(doc))
 
 
 @router.patch("/users/{user_id}/role", response_model=User)
 async def update_user_role(user_id: str, body: UserRoleIn, admin: dict = Depends(require_superadmin)):
-    target = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not target:
         raise HTTPException(404, "Pengguna tidak ditemukan")
     if target["id"] == admin["id"] and body.role != "superadmin":
@@ -129,12 +183,12 @@ async def update_user_role(user_id: str, body: UserRoleIn, admin: dict = Depends
     await db.users.update_one({"id": user_id}, {"$set": {"role": body.role, "updated_at": now_utc()}})
     target["role"] = body.role
     await log_activity(admin["id"], "module", f"Mengubah peran {target['full_name']} menjadi {body.role}")
-    return User(**target)
+    return User(**serialize_user(target))
 
 
 @router.patch("/users/{user_id}/status", response_model=User)
 async def update_user_status(user_id: str, body: UserStatusIn, admin: dict = Depends(require_superadmin)):
-    target = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not target:
         raise HTTPException(404, "Pengguna tidak ditemukan")
     if target["id"] == admin["id"] and not body.is_active:
@@ -142,7 +196,23 @@ async def update_user_status(user_id: str, body: UserStatusIn, admin: dict = Dep
     await db.users.update_one({"id": user_id}, {"$set": {"is_active": body.is_active, "updated_at": now_utc()}})
     target["is_active"] = body.is_active
     await log_activity(admin["id"], "module", f"{'Mengaktifkan' if body.is_active else 'Menonaktifkan'} akun {target['full_name']}")
-    return User(**target)
+    return User(**serialize_user(target))
+
+
+@router.post("/courses/thumbnail")
+async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depends(require_admin)):
+    ext = THUMBNAIL_TYPES.get(file.content_type or "")
+    if not ext:
+        raise HTTPException(400, "Format gambar sampul harus PNG, JPG, WEBP, atau GIF")
+    data = await file.read()
+    if not data or len(data) > 5 * 1024 * 1024:
+        raise HTTPException(400, "Ukuran gambar sampul maksimal 5 MB")
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    try:
+        await run_in_threadpool(put_object, f"{APP_NAME}/thumbnails/{filename}", data, file.content_type)
+    except Exception:
+        raise HTTPException(503, "Penyimpanan gambar sedang tidak tersedia, coba lagi")
+    return {"url": f"/api/courses/thumbnail/{filename}"}
 
 
 @router.get("/courses/{course_id}", response_model=Course)

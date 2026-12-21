@@ -12,6 +12,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, GlassCard, PageHeader, Skeleton, UnitChips, btnGhost, btnPrimary, inputCls } from "@/components/common";
@@ -91,6 +92,16 @@ export default function OfflineTrainings() {
       qc.invalidateQueries({ queryKey: ["certificates"] });
     },
     onError: (e) => toast.error(errMsg(e, "Gagal menghapus data")),
+  });
+
+  const syncHrms = useMutation({
+    mutationFn: (serial: string) => apiPost<{ ok: boolean; status: string; message: string }>(`/admin/certificates/${serial}/sync-hrms`),
+    onSuccess: (res) => {
+      if (res.ok) toast.success(res.message);
+      else toast.warning(res.message);
+      qc.invalidateQueries({ queryKey: ["offline-trainings"] });
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal sinkronisasi ke HRMS")),
   });
 
   const hoursNum = Number(durationHours);
@@ -319,9 +330,36 @@ export default function OfflineTrainings() {
                           <p className="truncate font-semibold">{cert.user_name}</p>
                           <p className="font-mono text-[11px] text-muted-foreground">
                             {cert.serial} · {cert.unit}
+                            {cert.hrms_sync_status && (
+                              <span
+                                className={cn(
+                                  "ml-2 rounded px-1.5 py-0.5 font-sans text-[10px] font-semibold",
+                                  cert.hrms_sync_status === "synced"
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                    : cert.hrms_sync_status === "failed"
+                                      ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+                                      : "bg-slate-200/70 text-slate-700 dark:bg-white/10 dark:text-slate-300",
+                                )}
+                                title={cert.hrms_sync_error ?? ""}
+                              >
+                                {cert.hrms_sync_status === "synced" ? "HRMS: Tersinkron" : cert.hrms_sync_status === "failed" ? "HRMS: Gagal" : "HRMS: Belum aktif"}
+                              </span>
+                            )}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">
+                          {cert.hrms_sync_status !== "synced" && (
+                            <button
+                              type="button"
+                              disabled={syncHrms.isPending}
+                              onClick={() => syncHrms.mutate(cert.serial)}
+                              title="Kirim ke Riwayat Pelatihan HRMS"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-semibold hover:bg-white/80 dark:hover:bg-white/10"
+                              data-testid={`offline-sync-${cert.serial}`}
+                            >
+                              <RefreshCw className={cn("size-3", syncHrms.isPending && "animate-spin")} /> Sync HRMS
+                            </button>
+                          )}
                           <a
                             href={`/verify/${cert.serial}`}
                             target="_blank"

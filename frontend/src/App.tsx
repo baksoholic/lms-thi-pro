@@ -7,6 +7,7 @@ import Dashboard from "@/pages/Dashboard";
 import Courses from "@/pages/Courses";
 import CourseRoom from "@/pages/CourseRoom";
 import FinalExam from "@/pages/FinalExam";
+import AccountSecurity from "@/pages/AccountSecurity";
 import { Certificates, MyAssignments } from "@/pages/LearnerPages";
 import AdminCourses from "@/pages/admin/AdminCourses";
 import CourseBuilder from "@/pages/admin/CourseBuilder";
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/courses/:courseId/final" element={<FinalExam />} />
           <Route path="/assignments" element={<MyAssignments />} />
           <Route path="/certificates" element={<Certificates />} />
+          <Route path="/account" element={<AccountSecurity />} />
           <Route path="/admin/courses" element={<AdminOnly><AdminCourses /></AdminOnly>} />
           <Route path="/admin/courses/:courseId" element={<AdminOnly><CourseBuilder /></AdminOnly>} />
           <Route path="/admin/review" element={<AdminOnly><ReviewQueue /></AdminOnly>} />

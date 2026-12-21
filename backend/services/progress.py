@@ -7,6 +7,7 @@ from typing import Optional
 
 from lib.db import db
 from models.schemas import new_id, now_utc
+from services.hrms_sync import sync_certificate_to_hrms
 
 
 @dataclass
@@ -97,7 +98,8 @@ async def ensure_certificate(user: dict, course: dict) -> Optional[dict]:
             "score": best_final(course, st) or 0, "issued_at": now_utc()}
     await db.certificates.insert_one(cert.copy())
     await log_activity(user["id"], "certificate", f"Lulus kursus \"{course['title']}\" — sertifikat {cert['serial']} terbit")
-    return cert
+    await sync_certificate_to_hrms(cert)
+    return await db.certificates.find_one({"serial": cert["serial"]}, {"_id": 0}) or cert
 
 
 def submission_out(doc: dict, user: dict, course: dict) -> dict:

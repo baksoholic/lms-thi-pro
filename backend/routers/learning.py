@@ -38,7 +38,7 @@ async def course_for(user: dict, course_id: str) -> dict:
     course = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not course:
         raise HTTPException(404, "Kursus tidak ditemukan")
-    if user["role"] not in ("admin", "superadmin") and (not course.get("is_active", True) or user["unit"] not in course["units"]):
+    if user["role"] not in ("viewer", "admin", "superadmin") and (not course.get("is_active", True) or user["unit"] not in course["units"]):
         raise HTTPException(403, "Kursus ini bukan untuk unit Anda")
     return course
 
@@ -53,7 +53,7 @@ def module_of(course: dict, module_id: str) -> dict:
 @router.get("/courses", response_model=list[CourseSummary])
 async def list_courses(unit: Optional[str] = None, q: Optional[str] = None, user: dict = Depends(current_user)):
     flt: dict = {}
-    if user["role"] not in ("admin", "superadmin"):
+    if user["role"] not in ("viewer", "admin", "superadmin"):
         flt = {"is_active": True, "units": user["unit"]}
     elif unit:
         flt["units"] = unit
@@ -85,6 +85,17 @@ async def build_detail(user: dict, course: dict) -> dict:
             "requirements": requirements(course, st), "modules": modules,
             "certificate": st.certs.get(course["id"]),
             "active_attempt": {"id": active["id"], "expires_at": active["expires_at"]} if active else None}
+
+
+@router.get("/courses/thumbnail/{filename}")
+async def course_thumbnail(filename: str):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|gif)", filename):
+        raise HTTPException(404, "Gambar tidak ditemukan")
+    try:
+        data, ctype = await run_in_threadpool(get_object, f"{APP_NAME}/thumbnails/{filename}")
+    except FileNotFoundError:
+        raise HTTPException(404, "Gambar tidak ditemukan")
+    return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/courses/{course_id}", response_model=CourseDetail)

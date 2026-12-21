@@ -1,6 +1,6 @@
 // Hand-written mirrors of backend/models/schemas.py — keep in sync.
 export type Unit = "TKIT" | "SDIT" | "SMPIT" | "SMAIT";
-export type Role = "guru" | "admin" | "superadmin";
+export type Role = "guru" | "viewer" | "admin" | "superadmin";
 export type SubmissionStatus = "menunggu_review" | "perlu_revisi" | "selesai";
 export type GraduationStatus = "belum_mulai" | "berjalan" | "lulus";
 export const UNITS: Unit[] = ["TKIT", "SDIT", "SMPIT", "SMAIT"];
@@ -15,6 +15,20 @@ export interface User {
   role: Role;
   is_active: boolean;
   last_login_at: string | null;
+  has_password?: boolean;
+  google_email?: string | null;
+  google_verified_at?: string | null;
+}
+
+export interface UserCreateIn {
+  employee_id: string;
+  full_name: string;
+  email: string;
+  unit: Unit;
+  position: string;
+  role: Role;
+  password: string;
+  is_active: boolean;
 }
 
 export interface HrmsEmployee {
@@ -29,7 +43,7 @@ export interface HrmsEmployee {
 }
 
 export interface RedirectOut { redirect_url: string }
-export interface AuthConfig { hrms_ready: boolean; hrms_url: string; password_login_enabled: boolean; drive_enabled: boolean }
+export interface AuthConfig { hrms_ready: boolean; hrms_url: string; password_login_enabled: boolean; google_login_enabled: boolean; drive_enabled: boolean }
 export interface ConfigItem {
   name: string;
   is_set: boolean;
@@ -179,6 +193,9 @@ export interface Certificate {
   training_date?: string | null;
   instructor?: string | null;
   duration_hours?: number | null;
+  hrms_sync_status?: "synced" | "failed" | "skipped" | null;
+  hrms_synced_at?: string | null;
+  hrms_sync_error?: string | null;
 }
 export interface OfflineTrainingIn {
   title: string;

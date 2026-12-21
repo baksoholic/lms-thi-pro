@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet } from "react-router-dom";
 import {
-  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users,
+  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users, ShieldCheck,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
@@ -17,6 +17,12 @@ const NAV_GURU = [
   { to: "/courses", label: "Kursus Saya", icon: BookOpen, id: "courses" },
   { to: "/assignments", label: "Tugas Saya", icon: ClipboardList, id: "assignments" },
   { to: "/certificates", label: "Sertifikat", icon: Award, id: "certificates" },
+  { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
+];
+const NAV_VIEWER = [
+  { to: "/dashboard", label: "Analitik Yayasan", icon: LayoutDashboard, id: "dashboard" },
+  { to: "/courses", label: "Katalog Kursus", icon: BookOpen, id: "courses" },
+  { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
 ];
 const NAV_ADMIN = [
   { to: "/dashboard", label: "Analitik", icon: LayoutDashboard, id: "dashboard" },
@@ -25,11 +31,13 @@ const NAV_ADMIN = [
   { to: "/admin/offline-trainings", label: "Pelatihan Offline", icon: Award, id: "admin-offline" },
   { to: "/courses", label: "Katalog Kursus", icon: BookOpen, id: "courses" },
   { to: "/admin/settings", label: "Pengaturan", icon: SlidersHorizontal, id: "admin-settings" },
+  { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
 ];
 const NAV_SUPERADMIN = [
-  ...NAV_ADMIN,
+  ...NAV_ADMIN.slice(0, -1),
   { to: "/admin/users", label: "Kelola Pengguna", icon: Users, id: "admin-users" },
   { to: "/admin/integrations", label: "Integrasi", icon: Plug, id: "admin-integrations" },
+  { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
 ];
 
 export function Brand({ compact = false }: { compact?: boolean }) {
@@ -49,7 +57,14 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function NavList({ user, onNavigate }: { user: User; onNavigate?: () => void }) {
-  const items = user.role === "superadmin" ? NAV_SUPERADMIN : user.role === "admin" ? NAV_ADMIN : NAV_GURU;
+  const items =
+    user.role === "superadmin"
+      ? NAV_SUPERADMIN
+      : user.role === "admin"
+        ? NAV_ADMIN
+        : user.role === "viewer"
+          ? NAV_VIEWER
+          : NAV_GURU;
   return (
     <nav className="flex flex-col gap-1">
       {items.map(({ to, label, icon: Icon, id }) => (
@@ -89,7 +104,13 @@ function UserBlock({ user }: { user: User }) {
       <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
         <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand" data-testid="sidebar-user-unit">{user.unit}</span>
         <span className="rounded-full bg-gold-soft px-2 py-0.5 text-amber-800 dark:text-gold" data-testid="sidebar-user-role">
-          {user.role === "superadmin" ? "Super Admin" : user.role === "admin" ? "Admin / Fasilitator" : "Guru"}
+          {user.role === "superadmin"
+            ? "Super Admin"
+            : user.role === "admin"
+              ? "Admin / Fasilitator"
+              : user.role === "viewer"
+                ? "Pengurus Yayasan"
+                : "Guru"}
         </span>
         <span className="font-mono text-muted-foreground">{user.employee_id}</span>
       </div>

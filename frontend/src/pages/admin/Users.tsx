@@ -1,24 +1,38 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldAlert, ShieldCheck, UserCheck, UserX, Users as UsersIcon } from "lucide-react";
+import { Loader2, Plus, ShieldAlert, ShieldCheck, UserCheck, UserPlus, UserX, Users as UsersIcon, X } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, GlassCard, PageHeader, SearchBox, Skeleton, UnitChips, inputCls } from "@/components/common";
+import { EmptyState, GlassCard, PageHeader, SearchBox, Skeleton, UnitChips, btnGhost, btnPrimary, inputCls } from "@/components/common";
 import { useMe } from "@/hooks/useMe";
-import { apiGet, apiPatch } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { errMsg, fmtDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Role, User } from "@/lib/types";
+import { UNITS } from "@/lib/types";
+import type { Role, Unit, User, UserCreateIn } from "@/lib/types";
 
 const ROLE_LABEL: Record<Role, string> = {
   guru: "Guru",
+  viewer: "Pengurus Yayasan",
   admin: "Admin / Fasilitator",
   superadmin: "Super Admin",
 };
 
 const ROLE_BADGE: Record<Role, string> = {
   guru: "bg-brand-soft text-brand",
+  viewer: "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
   admin: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
   superadmin: "bg-gold-soft text-amber-800 dark:text-gold",
+};
+
+const EMPTY_FORM: UserCreateIn = {
+  employee_id: "",
+  full_name: "",
+  email: "",
+  unit: "SDIT",
+  position: "Pengurus Yayasan",
+  role: "viewer",
+  password: "",
+  is_active: true,
 };
 
 export default function Users() {
@@ -27,6 +41,8 @@ export default function Users() {
   const [unit, setUnit] = useState("");
   const [roleFilter, setRoleFilter] = useState<"" | Role>("");
   const [q, setQ] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState<UserCreateIn>(EMPTY_FORM);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-users", unit, roleFilter, q],
@@ -38,6 +54,18 @@ export default function Users() {
       const qs = p.toString();
       return apiGet<User[]>(`/admin/users${qs ? `?${qs}` : ""}`);
     },
+  });
+
+  const createUser = useMutation({
+    mutationFn: () => apiPost<User>("/admin/users", form),
+    onSuccess: (created) => {
+      toast.success(`${created.full_name} (${ROLE_LABEL[created.role]}) berhasil ditambahkan`);
+      setForm(EMPTY_FORM);
+      setShowCreate(false);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["integrations"] });
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal menambahkan pengguna")),
   });
 
   const changeRole = useMutation({
@@ -62,14 +90,133 @@ export default function Users() {
     onError: (e) => toast.error(errMsg(e, "Gagal mengubah status pengguna")),
   });
 
+  const canCreate =
+    form.employee_id.trim().length >= 2 &&
+    form.full_name.trim().length >= 2 &&
+    form.email.includes("@") &&
+    form.position.trim().length >= 2 &&
+    (form.password === "" || form.password.length >= 8) &&
+    !createUser.isPending;
+
   return (
     <>
       <PageHeader
         overline="Super Admin"
         title="Kelola Pengguna & Peran"
-        subtitle="Ubah peran pengguna antara Guru, Admin / Fasilitator, dan Super Admin. Hanya Super Admin yang dapat mengakses menu ini dan Integrasi."
-        actions={<SearchBox value={q} onChange={setQ} placeholder="Cari nama, NIP, atau email…" testId="users-search-input" />}
+        subtitle="Tambah pengurus yayasan (viewer) atau ubah peran pengguna antara Guru, Pengurus Yayasan, Admin, dan Super Admin."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchBox value={q} onChange={setQ} placeholder="Cari nama, NIP, atau email…" testId="users-search-input" />
+            <button
+              type="button"
+              onClick={() => setShowCreate((s) => !s)}
+              className={showCreate ? btnGhost : btnPrimary}
+              data-testid="users-add-toggle-btn"
+            >
+              {showCreate ? <X className="size-4" /> : <Plus className="size-4" />}
+              {showCreate ? "Tutup" : "Tambah Pengguna"}
+            </button>
+          </div>
+        }
       />
+
+      {showCreate && (
+        <GlassCard className="mb-6 p-5 sm:p-6 animate-rise" data-testid="users-create-card">
+          <p className="overline flex items-center gap-1.5"><UserPlus className="size-3.5" /> Pengguna Baru</p>
+          <h2 className="mt-1 text-lg font-bold">Tambah Pengurus Yayasan / Pengguna Manual</h2>
+          <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block text-xs font-semibold">
+              Nama Lengkap
+              <input
+                value={form.full_name}
+                onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+                placeholder="mis. H. Abdullah, M.Pd."
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-name"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              NIP / ID Pegawai
+              <input
+                value={form.employee_id}
+                onChange={(e) => setForm((f) => ({ ...f, employee_id: e.target.value }))}
+                placeholder="mis. THI-YYS-001"
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-empid"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              Email
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                placeholder="pengurus@thi.sch.id"
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-email"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              Jabatan
+              <input
+                value={form.position}
+                onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))}
+                placeholder="Pengurus Yayasan"
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-position"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              Unit
+              <select
+                value={form.unit}
+                onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value as Unit }))}
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-unit"
+              >
+                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold">
+              Peran (Role)
+              <select
+                value={form.role}
+                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as Role }))}
+                className={cn(inputCls, "mt-1")}
+                data-testid="create-user-role"
+              >
+                <option value="viewer">Pengurus Yayasan (Viewer)</option>
+                <option value="guru">Guru</option>
+                <option value="admin">Admin / Fasilitator</option>
+                <option value="superadmin">Super Admin</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold sm:col-span-2 lg:col-span-3">
+              Kata Sandi Awal (opsional, min. 8 karakter — kosongkan bila login via SSO HRMS / Google)
+              <input
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                placeholder="Minimal 8 karakter"
+                className={cn(inputCls, "mt-1 max-w-md")}
+                data-testid="create-user-password"
+              />
+            </label>
+          </div>
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              disabled={!canCreate}
+              onClick={() => createUser.mutate()}
+              className={btnPrimary}
+              data-testid="create-user-submit-btn"
+            >
+              {createUser.isPending ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
+              Simpan Pengguna
+            </button>
+          </div>
+        </GlassCard>
+      )}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <UnitChips value={unit} onChange={setUnit} testPrefix="users-unit-filter" />
@@ -77,6 +224,7 @@ export default function Users() {
           {([
             { v: "", label: "Semua Peran" },
             { v: "guru", label: "Guru" },
+            { v: "viewer", label: "Pengurus Yayasan" },
             { v: "admin", label: "Admin" },
             { v: "superadmin", label: "Super Admin" },
           ] as const).map((r) => (
@@ -107,7 +255,7 @@ export default function Users() {
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <UsersIcon className="size-4 text-brand" /> {data.length} pengguna
             </span>
-            <span>Admin tidak dapat membuka menu Integrasi &amp; Kelola Pengguna.</span>
+            <span>Pengurus Yayasan (Viewer) hanya melihat analitik &amp; katalog kursus (read-only).</span>
           </div>
           <div className="divide-y divide-border">
             {data.map((u) => {
@@ -144,6 +292,7 @@ export default function Users() {
                       </p>
                       <p className="text-[11px] text-muted-foreground">
                         Login terakhir: {u.last_login_at ? fmtDate(u.last_login_at, true) : "Belum pernah"}
+                        {u.google_email && <> · Google: <span className="font-mono">{u.google_email}</span></>}
                       </p>
                     </div>
                   </div>
@@ -154,10 +303,11 @@ export default function Users() {
                       value={u.role}
                       disabled={isSelf || changeRole.isPending}
                       onChange={(e) => changeRole.mutate({ userId: u.id, role: e.target.value as Role })}
-                      className={cn(inputCls, "w-44 py-1.5 text-xs")}
+                      className={cn(inputCls, "w-48 py-1.5 text-xs")}
                       data-testid={`user-role-select-${u.employee_id}`}
                     >
                       <option value="guru">Guru</option>
+                      <option value="viewer">Pengurus Yayasan (Viewer)</option>
                       <option value="admin">Admin / Fasilitator</option>
                       <option value="superadmin">Super Admin</option>
                     </select>

@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2, Save, ChevronDown, ChevronUp, Loader2, ArrowLeft, Video } from "lucide-react";
+import { Plus, Trash2, Save, ChevronDown, ChevronUp, Loader2, ArrowLeft, Video, UploadCloud } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GlassCard, PageHeader, Skeleton, btnPrimary, btnGhost, inputCls } from "@/components/common";
-import { apiGet, apiPost, apiPut } from "@/lib/api";
+import { apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import { errMsg, toEmbed } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { UNITS } from "@/lib/types";
@@ -140,8 +140,21 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
 
 function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }) {
   const [c, setC] = useState<CourseIn>(initial);
+  const thumbRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const uploadThumb = useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return apiUpload<{ url: string }>("/admin/courses/thumbnail", form);
+    },
+    onSuccess: (res) => {
+      setC((p) => ({ ...p, thumbnail: res.url }));
+      toast.success("Gambar sampul diunggah");
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal mengunggah gambar sampul")),
+  });
   const save = useMutation({
     mutationFn: () => (courseId ? apiPut<Course>(`/admin/courses/${courseId}`, c) : apiPost<Course>("/admin/courses", c)),
     onSuccess: (saved) => {
@@ -179,7 +192,45 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
               <Field label="Batas akhir kursus"><input type="date" value={c.deadline ?? ""} onChange={(e) => set("deadline", e.target.value || null)} className={inputCls} data-testid="builder-deadline-input" /></Field>
             </div>
             <Field label="Deskripsi"><textarea rows={3} value={c.description} onChange={(e) => set("description", e.target.value)} className={inputCls} data-testid="builder-description-input" /></Field>
-            <Field label="URL gambar sampul"><input value={c.thumbnail} onChange={(e) => set("thumbnail", e.target.value)} className={inputCls} placeholder="https://…" /></Field>
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Gambar sampul kursus (URL atau unggah berkas)</p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  value={c.thumbnail}
+                  onChange={(e) => set("thumbnail", e.target.value)}
+                  className={cn(inputCls, "min-w-0 flex-1")}
+                  placeholder="https://… atau unggah gambar"
+                  data-testid="builder-thumbnail-input"
+                />
+                <input
+                  ref={thumbRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="sr-only"
+                  data-testid="builder-thumbnail-file-input"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) uploadThumb.mutate(f);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={uploadThumb.isPending}
+                  onClick={() => thumbRef.current?.click()}
+                  className={cn(btnGhost, "shrink-0")}
+                  data-testid="builder-thumbnail-upload-btn"
+                >
+                  {uploadThumb.isPending ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
+                  Unggah Gambar
+                </button>
+              </div>
+              {c.thumbnail && (
+                <div className="overflow-hidden rounded-xl border border-border bg-white/40 dark:bg-white/5">
+                  <img src={c.thumbnail} alt="Pratinjau sampul kursus" className="h-36 w-full object-cover" data-testid="builder-thumbnail-preview" />
+                </div>
+              )}
+            </div>
             <div>
               <p className="text-sm font-semibold">Unit sasaran</p>
               <div className="mt-2 flex flex-wrap gap-2">

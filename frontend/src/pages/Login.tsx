@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ShieldCheck, ArrowRight, Sparkles, AlertTriangle, BookOpenCheck, Award, Video, Eye, EyeOff, Loader2, KeyRound } from "lucide-react";
+import { SiGoogle } from "@icons-pack/react-simple-icons";
 import { ThemeToggle, inputCls } from "@/components/common";
 import { Brand } from "@/components/layout/AppShell";
 import { useMeQuery } from "@/hooks/useMe";
@@ -18,6 +19,11 @@ const ERRORS: Record<string, string> = {
   token: "Token dari HRMS THI tidak dapat diverifikasi. Silakan ulangi atau hubungi tim IT.",
   inactive: "Akun pegawai Anda berstatus tidak aktif di HRMS THI sehingga akses LMS ditolak.",
   unconfigured: "SSO HRMS THI belum dikonfigurasi oleh Super Admin. Silakan masuk dengan email & kata sandi atau hubungi tim IT.",
+  google_unconfigured: "Login Google belum dikonfigurasi oleh Super Admin di menu Integrasi.",
+  google_cancelled: "Login dengan Google dibatalkan.",
+  google_failed: "Gagal memverifikasi sesi Google. Silakan coba lagi.",
+  google_unverified: "Email Google Anda belum terverifikasi.",
+  google_not_found: "Akun Google tersebut belum terdaftar di LMS/HRMS THI.",
 };
 
 export default function Login() {
@@ -111,6 +117,16 @@ export default function Login() {
             <p className="mt-2 text-xs text-muted-foreground">
               SSO aman melalui <span className="font-mono">{config.data?.hrms_url.replace("https://", "") || "hrms.thi.web.id"}</span>
             </p>
+
+            {config.data?.google_login_enabled && (
+              <a
+                href="/api/auth/google/login"
+                data-testid="google-login-button"
+                className="mt-3 flex h-11 items-center justify-center gap-2.5 rounded-2xl border border-border bg-white/70 text-sm font-semibold transition-colors duration-150 hover:bg-white active:scale-[0.98] dark:bg-white/5 dark:hover:bg-white/10"
+              >
+                <SiGoogle size={15} /> Masuk dengan Google (Akun HRMS/LMS)
+              </a>
+            )}
 
             <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
               <div className="h-px flex-1 bg-border" /> masuk dengan email &amp; kata sandi <div className="h-px flex-1 bg-border" />

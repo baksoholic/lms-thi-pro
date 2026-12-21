@@ -131,7 +131,7 @@ function GuruDashboard() {
   );
 }
 
-function AdminDashboard() {
+function AdminDashboard({ viewer = false }: { viewer?: boolean }) {
   const { dark } = useTheme();
   const [unit, setUnit] = useState("");
   const [q, setQ] = useState("");
@@ -144,7 +144,7 @@ function AdminDashboard() {
 
   return (
     <>
-      <PageHeader overline="Analitik Fasilitator" title="Ringkasan Pelatihan Seluruh Unit" subtitle="Pantau progres, nilai, dan kelulusan guru TKIT, SDIT, SMPIT, dan SMAIT." />
+      <PageHeader overline={viewer ? "Analitik Pengurus Yayasan" : "Analitik Fasilitator"} title="Ringkasan Pelatihan Seluruh Unit" subtitle="Pantau progres, nilai, dan kelulusan guru TKIT, SDIT, SMPIT, dan SMAIT." />
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <UnitChips value={unit} onChange={setUnit} />
         <SearchBox value={q} onChange={setQ} placeholder="Cari guru (nama / NIP)…" testId="admin-teacher-search-input" />
@@ -185,7 +185,7 @@ function AdminDashboard() {
                   <p className="overline">Antrean</p>
                   <h2 className="text-lg font-bold">Tugas Menunggu Review</h2>
                 </div>
-                <Link to="/admin/review" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" data-testid="admin-review-link">Tinjau <ArrowRight className="size-4" /></Link>
+                {!viewer && <Link to="/admin/review" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline" data-testid="admin-review-link">Tinjau <ArrowRight className="size-4" /></Link>}
               </div>
               {data.pending.length ? (
                 <ul className="space-y-2.5" data-testid="admin-pending-list">
@@ -255,5 +255,7 @@ function AdminDashboard() {
 
 export default function Dashboard() {
   const me = useMe();
-  return me.role === "admin" || me.role === "superadmin" ? <AdminDashboard /> : <GuruDashboard />;
+  return me.role === "viewer" || me.role === "admin" || me.role === "superadmin"
+    ? <AdminDashboard viewer={me.role === "viewer"} />
+    : <GuruDashboard />;
 }

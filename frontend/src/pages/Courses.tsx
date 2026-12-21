@@ -17,7 +17,7 @@ export default function Courses() {
     placeholderData: (prev) => prev,
   });
 
-  const isStaff = me.role === "admin" || me.role === "superadmin";
+  const isStaff = me.role === "viewer" || me.role === "admin" || me.role === "superadmin";
 
   return (
     <>

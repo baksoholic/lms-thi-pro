@@ -81,7 +81,7 @@ async def signature_image(_: dict = Depends(require_admin)):
 @router.get("/certificates/{serial}/pdf")
 async def certificate_pdf(serial: str, request: Request, user: dict = Depends(current_user)):
     cert = await db.certificates.find_one({"serial": serial.strip().upper()}, {"_id": 0})
-    if not cert or (user["role"] not in ("admin", "superadmin") and cert["user_id"] != user["id"]):
+    if not cert or (user["role"] not in ("viewer", "admin", "superadmin") and cert["user_id"] != user["id"]):
         raise HTTPException(404, "Sertifikat tidak ditemukan")
     s = await get_settings()
     signature = None

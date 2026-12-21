@@ -6,7 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Unit = Literal["TKIT", "SDIT", "SMPIT", "SMAIT"]
-Role = Literal["guru", "admin", "superadmin"]
+Role = Literal["guru", "viewer", "admin", "superadmin"]
 SubmissionStatus = Literal["menunggu_review", "perlu_revisi", "selesai"]
 UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
 
@@ -30,6 +30,9 @@ class User(BaseModel):
     role: Role
     is_active: bool = True
     last_login_at: Optional[datetime] = None
+    has_password: bool = False
+    google_email: Optional[str] = None
+    google_verified_at: Optional[datetime] = None
 
 
 class HrmsEmployee(BaseModel):
@@ -57,12 +60,29 @@ class AuthConfig(BaseModel):
     hrms_ready: bool
     hrms_url: str
     password_login_enabled: bool = True
+    google_login_enabled: bool = False
     drive_enabled: bool
 
 
 class PasswordLoginIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
     password: str = Field(min_length=1, max_length=200)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = ""
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class UserCreateIn(BaseModel):
+    employee_id: str = Field(min_length=2, max_length=60)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=4, max_length=200)
+    unit: Unit
+    position: str = Field(min_length=2, max_length=120)
+    role: Role = "viewer"
+    password: str = Field(default="", max_length=200)
+    is_active: bool = True
 
 
 class UserRoleIn(BaseModel):
@@ -287,6 +307,9 @@ class Certificate(BaseModel):
     training_date: Optional[str] = None
     instructor: Optional[str] = None
     duration_hours: Optional[float] = None
+    hrms_sync_status: Optional[str] = None
+    hrms_synced_at: Optional[datetime] = None
+    hrms_sync_error: Optional[str] = None
 
 
 class OfflineTrainingIn(BaseModel):
