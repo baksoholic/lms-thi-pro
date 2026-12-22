@@ -13,8 +13,8 @@ from models.schemas import (Certificate, CertificateVerify, CourseDetail, Course
                             FinalSubmitIn, QuizResult, QuizSubmitIn, Submission, new_id, now_utc)
 from services.ai_feedback import grade_essays
 from services.drive import download_from_drive, drive_configured, upload_to_drive
-from services.progress import (aware, ensure_certificate, load_state, log_activity, requirements,
-                               submission_out, summary)
+from services.progress import (aware, course_matches_user, ensure_certificate, load_state, log_activity,
+                               requirements, submission_out, summary)
 from storage import APP_NAME, get_object, put_object
 
 router = APIRouter(tags=["learning"])
@@ -42,8 +42,8 @@ async def course_for(user: dict, course_id: str) -> dict:
         return course
     if user["role"] == "fasilitator" and course.get("created_by") == user["id"]:
         return course
-    if not course.get("is_active", True) or user["unit"] not in course["units"]:
-        raise HTTPException(403, "Kursus ini bukan untuk unit Anda")
+    if not course.get("is_active", True) or not course_matches_user(course, user):
+        raise HTTPException(403, "Kursus ini bukan untuk unit atau jabatan Anda")
     return course
 
 
@@ -72,6 +72,10 @@ async def list_courses(unit: Optional[str] = None, q: Optional[str] = None, mine
     if q:
         flt["title"] = {"$regex": re.escape(q), "$options": "i"}
     courses = await db.courses.find(flt, {"_id": 0}).sort("created_at", -1).to_list(500)
+    if user["role"] == "guru":
+        courses = [c for c in courses if course_matches_user(c, user)]
+    elif user["role"] == "fasilitator" and not mine:
+        courses = [c for c in courses if c.get("created_by") == user["id"] or course_matches_user(c, user)]
     st = await load_state(user["id"])
     return [summary(c, st) for c in courses]
 

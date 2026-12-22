@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { Role, Unit, User, UserCreateIn } from "@/lib/types";
 
 const ROLE_LABEL: Record<Role, string> = {
-  guru: "Guru",
+  guru: "Pegawai / Peserta",
   fasilitator: "Fasilitator",
   viewer: "Pengurus Yayasan",
   admin: "Admin",
@@ -190,7 +190,7 @@ export default function Users() {
               >
                 <option value="viewer">Pengurus Yayasan (Viewer)</option>
                 <option value="fasilitator">Fasilitator</option>
-                <option value="guru">Guru</option>
+                <option value="guru">Pegawai / Peserta (Guru &amp; Staff)</option>
                 <option value="admin">Admin</option>
                 <option value="superadmin">Super Admin</option>
               </select>
@@ -227,7 +227,7 @@ export default function Users() {
         <div className="flex flex-wrap gap-1.5" data-testid="users-role-filter">
           {([
             { v: "", label: "Semua Peran" },
-            { v: "guru", label: "Guru" },
+            { v: "guru", label: "Pegawai / Peserta" },
             { v: "fasilitator", label: "Fasilitator" },
             { v: "viewer", label: "Pengurus Yayasan" },
             { v: "admin", label: "Admin" },
@@ -311,7 +311,7 @@ export default function Users() {
                       className={cn(inputCls, "w-48 py-1.5 text-xs")}
                       data-testid={`user-role-select-${u.employee_id}`}
                     >
-                      <option value="guru">Guru</option>
+                      <option value="guru">Pegawai / Peserta</option>
                       <option value="fasilitator">Fasilitator</option>
                       <option value="viewer">Pengurus Yayasan (Viewer)</option>
                       <option value="admin">Admin</option>

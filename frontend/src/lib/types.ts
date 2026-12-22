@@ -153,6 +153,7 @@ export interface CourseIn {
   description: string;
   category: string;
   units: Unit[];
+  target_positions?: string[];
   thumbnail: string;
   passing_grade: number;
   max_attempts: number;
@@ -175,6 +176,7 @@ export interface CourseSummary {
   description: string;
   category: string;
   units: Unit[];
+  target_positions?: string[];
   thumbnail: string;
   deadline: string | null;
   is_active: boolean;

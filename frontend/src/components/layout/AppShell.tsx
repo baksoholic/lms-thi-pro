@@ -124,7 +124,7 @@ function UserBlock({ user }: { user: User }) {
                 ? "Fasilitator"
                 : user.role === "viewer"
                   ? "Pengurus Yayasan"
-                  : "Guru"}
+                  : "Pegawai / Peserta"}
         </span>
         <span className="font-mono text-muted-foreground">{user.employee_id}</span>
       </div>

@@ -277,6 +277,7 @@ class CourseIn(BaseModel):
     description: str = ""
     category: str = "Pedagogik"
     units: list[Unit] = Field(min_length=1)
+    target_positions: list[str] = []
     thumbnail: str = ""
     passing_grade: int = Field(default=75, ge=1, le=100)
     max_attempts: int = Field(default=3, ge=1, le=10)
@@ -300,6 +301,7 @@ class CourseSummary(BaseModel):
     description: str
     category: str
     units: list[str]
+    target_positions: list[str] = []
     thumbnail: str
     deadline: Optional[str]
     is_active: bool
@@ -477,7 +479,7 @@ class ReviewIn(BaseModel):
 # ---------- dashboards ----------
 class Activity(BaseModel):
     id: str
-    kind: Literal["module", "submission", "quiz", "final", "certificate", "review"]
+    kind: Literal["module", "submission", "quiz", "final", "certificate", "review", "auth", "security"]
     text: str
     at: datetime
 

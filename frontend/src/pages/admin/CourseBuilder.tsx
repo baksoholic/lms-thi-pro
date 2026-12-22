@@ -9,6 +9,7 @@ import { apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import { errMsg, toEmbed } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useUnitCodes } from "@/hooks/useUnits";
+import { usePositions } from "@/hooks/usePositions";
 import type { Course, CourseIn, Module, ModuleMaterial, Question } from "@/lib/types";
 
 const uid = () => crypto.randomUUID();
@@ -19,7 +20,7 @@ const newModule = (n: number): Module => ({
   id: uid(), title: `Pertemuan ${n}`, description: "", video_url: "", content: "", duration_minutes: 20, assignment: null, materials: [], quiz: [],
 });
 const emptyCourse = (units: string[]): CourseIn => ({
-  title: "", description: "", category: "Pedagogik", units, thumbnail: "", passing_grade: 75, max_attempts: 3,
+  title: "", description: "", category: "Pedagogik", units, target_positions: [], thumbnail: "", passing_grade: 75, max_attempts: 3,
   final_duration_minutes: 20, deadline: null, is_active: true, modules: [newModule(1)], final_questions: [],
 });
 
@@ -232,7 +233,9 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
 
 function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }) {
   const [c, setC] = useState<CourseIn>(initial);
+  const [customPos, setCustomPos] = useState("");
   const unitCodes = useUnitCodes();
+  const positions = usePositions();
   const thumbRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -337,6 +340,66 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
               </div>
               {!c.units.length && <p className="mt-1 text-xs text-rose-600">Pilih minimal satu unit.</p>}
             </div>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold">Target jabatan (opsional)</p>
+                {(c.target_positions?.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => set("target_positions", [])}
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    Reset ke Semua Jabatan
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Kosongkan jika kursus berlaku untuk semua jabatan (Guru, Staff TU, Keuangan, Bendahara, Kepala Sekolah, dll.).
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Array.from(new Set([...positions, ...(c.target_positions ?? [])])).map((p) => {
+                  const targets = c.target_positions ?? [];
+                  const on = targets.includes(p);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => set("target_positions", on ? targets.filter((x) => x !== p) : [...targets, p])}
+                      data-testid={`builder-position-${p.toLowerCase().replace(/\s+/g, "-")}`}
+                      className={cn(
+                        "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                        on ? "border-transparent bg-amber-600 text-white" : "border-border hover:bg-white/60 dark:hover:bg-white/10",
+                      )}
+                    >
+                      {p}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  value={customPos}
+                  onChange={(e) => setCustomPos(e.target.value)}
+                  placeholder="Tambah jabatan lain (mis. Pustakawan / Operator)…"
+                  className={cn(inputCls, "max-w-sm text-xs")}
+                  data-testid="builder-custom-position-input"
+                />
+                <button
+                  type="button"
+                  disabled={!customPos.trim()}
+                  onClick={() => {
+                    const val = customPos.trim();
+                    const cur = c.target_positions ?? [];
+                    if (val && !cur.includes(val)) set("target_positions", [...cur, val]);
+                    setCustomPos("");
+                  }}
+                  className={cn(btnGhost, "py-1.5 text-xs")}
+                  data-testid="builder-add-position-btn"
+                >
+                  <Plus className="size-3.5" /> Tambah
+                </button>
+              </div>
+            </div>
           </GlassCard>
 
           <div>
@@ -365,7 +428,7 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
             </div>
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" className="accent-[#005929]" checked={c.is_active} onChange={(e) => set("is_active", e.target.checked)} data-testid="builder-active-toggle" />
-              Kursus aktif (tampil untuk guru)
+              Kursus aktif (tampil untuk peserta)
             </label>
           </GlassCard>
           <GlassCard className="p-5">

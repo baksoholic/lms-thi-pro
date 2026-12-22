@@ -24,6 +24,28 @@ MAX_RESTORE_BYTES = 50 * 1024 * 1024
 UNIT_CODE_RE = re.compile(r"^[A-Z0-9_-]{2,32}$")
 
 
+DEFAULT_POSITIONS = [
+    "Guru",
+    "Kepala Sekolah",
+    "Wakil Kepala Sekolah",
+    "Staff Tata Usaha",
+    "Staff Keuangan",
+    "Bendahara Unit",
+]
+
+
+@router.get("/positions", response_model=list[str])
+async def list_positions():
+    """Return distinct participant positions from DB merged with common school/foundation positions."""
+    raw = await db.users.distinct("position", {"is_active": True})
+    seen: dict[str, str] = {}
+    for p in [*DEFAULT_POSITIONS, *raw]:
+        clean = str(p or "").strip()
+        if clean and clean.lower() not in seen:
+            seen[clean.lower()] = clean
+    return sorted(seen.values(), key=str.lower)
+
+
 @router.get("/units", response_model=list[UnitItem])
 async def list_active_units():
     await ensure_default_units()

@@ -24,7 +24,10 @@ export function CourseCard({ course }: { course: CourseSummary }) {
           {!course.is_active && <span className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-bold text-white">Diarsipkan</span>}
         </div>
         <div className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gold">{course.category}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gold">
+            {course.category}
+            {(course.target_positions?.length ?? 0) > 0 && ` · ${course.target_positions!.join(", ")}`}
+          </p>
           <h3 className="mt-1 line-clamp-2 font-bold leading-snug">{course.title}</h3>
           <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1"><Layers className="size-3.5" /> {course.completed_modules}/{course.module_count} modul</span>

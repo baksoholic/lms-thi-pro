@@ -9,6 +9,7 @@ import { useMe } from "@/hooks/useMe";
 import { apiGet } from "@/lib/api";
 import { daysBetween, fmtDate } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
+import { usePositions } from "@/hooks/usePositions";
 import type { Activity, AdminDashboard as AdminData, Deadline, GuruDashboard as GuruData } from "@/lib/types";
 
 function ChartTooltipStyle(dark: boolean) {
@@ -67,9 +68,9 @@ function GuruDashboard() {
   return (
     <>
       <PageHeader
-        overline={`Dashboard Guru · ${me.unit}`}
+        overline={`Dashboard Peserta · ${me.unit}`}
         title={`Ahlan wa sahlan, ${me.full_name.split(",")[0]}`}
-        subtitle="Pantau progres pelatihan, tenggat tugas, dan status kelulusan Anda."
+        subtitle={`${me.position} · Pantau progres pelatihan, tenggat tugas, dan status kelulusan Anda.`}
         actions={<SearchBox value={q} onChange={setQ} placeholder="Cari kursus…" testId="dashboard-search-input" />}
       />
       {isLoading || !data ? (
@@ -133,28 +134,46 @@ function GuruDashboard() {
 
 function AdminDashboard({ viewer = false }: { viewer?: boolean }) {
   const { dark } = useTheme();
+  const positions = usePositions();
   const [unit, setUnit] = useState("");
+  const [position, setPosition] = useState("");
   const [q, setQ] = useState("");
-  const params = new URLSearchParams({ ...(unit ? { unit } : {}), ...(q ? { q } : {}) }).toString();
+  const params = new URLSearchParams({
+    ...(unit ? { unit } : {}),
+    ...(position ? { position } : {}),
+    ...(q ? { q } : {}),
+  }).toString();
   const { data, isLoading } = useQuery({
-    queryKey: ["dashboard", "admin", unit, q],
+    queryKey: ["dashboard", "admin", unit, position, q],
     queryFn: () => apiGet<AdminData>(`/dashboard/admin${params ? `?${params}` : ""}`),
     placeholderData: (prev) => prev,
   });
 
   return (
     <>
-      <PageHeader overline={viewer ? "Analitik Pengurus Yayasan" : "Analitik Fasilitator"} title="Ringkasan Pelatihan Seluruh Unit" subtitle="Pantau progres, nilai, dan kelulusan guru TKIT, SDIT, SMPIT, dan SMAIT." />
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <PageHeader overline={viewer ? "Analitik Pengurus Yayasan" : "Analitik Pelatihan"} title="Ringkasan Pelatihan Seluruh Unit" subtitle="Pantau progres, nilai, dan kelulusan pegawai (guru, TU, keuangan, bendahara, pimpinan) seluruh unit." />
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <UnitChips value={unit} onChange={setUnit} />
-        <SearchBox value={q} onChange={setQ} placeholder="Cari guru (nama / NIP)…" testId="admin-teacher-search-input" />
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter jabatan"
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
+            className="rounded-xl border border-input bg-white/60 px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-ring dark:bg-white/5"
+            data-testid="admin-position-filter"
+          >
+            <option value="">Semua Jabatan</option>
+            {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <SearchBox value={q} onChange={setQ} placeholder="Cari peserta (nama / NIP / jabatan)…" testId="admin-teacher-search-input" />
+        </div>
       </div>
       {isLoading || !data ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}</div>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <KpiCard testId="kpi-active-courses" icon={<BookOpen className="size-5" />} label="Kursus Aktif" value={data.kpis.active_courses} hint={`${data.kpis.total_teachers} guru terdaftar`} />
+            <KpiCard testId="kpi-active-courses" icon={<BookOpen className="size-5" />} label="Kursus Aktif" value={data.kpis.active_courses} hint={`${data.kpis.total_teachers} peserta terdaftar`} />
             <KpiCard testId="kpi-progress" tone="teal" icon={<TrendingUp className="size-5" />} label="Progres" value={`${data.kpis.avg_progress}%`} hint="rata-rata penyelesaian" />
             <KpiCard testId="kpi-pending" tone="gold" icon={<Hourglass className="size-5" />} label="Menunggu Review" value={data.kpis.pending_reviews} hint="tugas perlu dinilai" />
             <KpiCard testId="kpi-avg-score" tone="rose" icon={<Target className="size-5" />} label="Skor Tes" value={data.kpis.avg_test_score ?? "–"} hint="rata-rata tes kelulusan" />
@@ -207,14 +226,14 @@ function AdminDashboard({ viewer = false }: { viewer?: boolean }) {
             <GlassCard className="overflow-hidden">
               <div className="flex items-center gap-2 p-5 pb-3 sm:p-6 sm:pb-3">
                 <Users className="size-4 text-brand" />
-                <h2 className="text-lg font-bold">Progres Guru</h2>
-                <span className="ml-auto text-xs text-muted-foreground">{data.teachers.length} guru</span>
+                <h2 className="text-lg font-bold">Progres Peserta</h2>
+                <span className="ml-auto text-xs text-muted-foreground">{data.teachers.length} peserta</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm" data-testid="admin-teacher-table">
                   <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground">
                     <tr className="border-b border-border">
-                      <th className="px-6 py-2 font-semibold">Guru</th>
+                      <th className="px-6 py-2 font-semibold">Peserta / Jabatan</th>
                       <th className="px-3 py-2 font-semibold">Unit</th>
                       <th className="px-3 py-2 font-semibold">Progres</th>
                       <th className="px-3 py-2 font-semibold">Skor</th>
@@ -238,7 +257,7 @@ function AdminDashboard({ viewer = false }: { viewer?: boolean }) {
                     ))}
                   </tbody>
                 </table>
-                {!data.teachers.length && <div className="p-6"><EmptyState title="Guru tidak ditemukan" testId="admin-teacher-empty" /></div>}
+                {!data.teachers.length && <div className="p-6"><EmptyState title="Peserta tidak ditemukan" testId="admin-teacher-empty" /></div>}
               </div>
             </GlassCard>
             <GlassCard className="h-fit p-5 sm:p-6">

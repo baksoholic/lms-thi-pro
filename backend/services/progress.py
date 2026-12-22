@@ -62,6 +62,19 @@ def requirements(course: dict, st: State) -> dict:
     return {"materials_done": materials, "assignments_done": assignments, "final_passed": final_ok}
 
 
+def course_matches_user(course: dict, user: dict) -> bool:
+    """Check whether a course targets the user's unit and (if restricted) position."""
+    if user.get("unit") not in course.get("units", []):
+        return False
+    targets = [t.strip().lower() for t in course.get("target_positions", []) if str(t).strip()]
+    if not targets:
+        return True
+    pos = str(user.get("position") or "").strip().lower()
+    if not pos:
+        return False
+    return any(pos == t or pos.startswith(t + " ") for t in targets)
+
+
 def summary(course: dict, st: State) -> dict:
     mods = course.get("modules", [])
     done = len([m for m in mods if m["id"] in st.completed.get(course["id"], set())])
@@ -74,6 +87,7 @@ def summary(course: dict, st: State) -> dict:
         status = "belum_mulai"
     return {"id": course["id"], "title": course["title"], "description": course.get("description", ""),
             "category": course.get("category", ""), "units": course["units"],
+            "target_positions": course.get("target_positions", []),
             "thumbnail": course.get("thumbnail", ""), "deadline": course.get("deadline"),
             "is_active": course.get("is_active", True), "module_count": len(mods),
             "completed_modules": done, "progress": progress, "graduation_status": status,

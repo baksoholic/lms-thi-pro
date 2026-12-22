@@ -34,6 +34,11 @@ export default function AdminCourses() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-gold">{c.category}</span>
                   {c.units.map((u) => <span key={u} className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand">{u}</span>)}
+                  {(c.target_positions?.length ?? 0) > 0 && (
+                    <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-gold">
+                      Jabatan: {c.target_positions!.join(", ")}
+                    </span>
+                  )}
                   {!c.is_active && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">Diarsipkan</span>}
                 </div>
                 <p className="mt-1 font-bold">{c.title}</p>

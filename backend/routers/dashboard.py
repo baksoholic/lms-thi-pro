@@ -8,7 +8,7 @@ from lib.bootstrap import ensure_default_units
 from lib.dates import today_iso
 from lib.db import db
 from models.schemas import AdminDashboard, GuruDashboard
-from services.progress import best_final, load_states, submission_out, summary
+from services.progress import best_final, course_matches_user, load_states, submission_out, summary
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -20,7 +20,8 @@ def _avg(values: list) -> Optional[int]:
 
 @router.get("/guru", response_model=GuruDashboard)
 async def guru_dashboard(user: dict = Depends(current_user)):
-    courses = await db.courses.find({"is_active": True, "units": user["unit"]}, {"_id": 0}).to_list(500)
+    raw_courses = await db.courses.find({"is_active": True, "units": user["unit"]}, {"_id": 0}).to_list(500)
+    courses = [c for c in raw_courses if course_matches_user(c, user)]
     st = (await load_states([user["id"]]))[user["id"]]
     sums = [summary(c, st) for c in courses]
     today = today_iso()
@@ -47,7 +48,8 @@ async def guru_dashboard(user: dict = Depends(current_user)):
 
 
 @router.get("/admin", response_model=AdminDashboard)
-async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, me: dict = Depends(require_analytics)):
+async def admin_dashboard(unit: Optional[str] = None, position: Optional[str] = None, q: Optional[str] = None,
+                          me: dict = Depends(require_analytics)):
     await ensure_default_units()
     active_unit_docs = await db.units.find({"is_active": True}, {"_id": 0, "code": 1}).sort([("order", 1), ("code", 1)]).to_list(200)
     unit_codes = [u["code"] for u in active_unit_docs]
@@ -55,9 +57,12 @@ async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, m
     flt: dict = {"role": "guru"}
     if unit:
         flt["unit"] = unit
+    if position:
+        flt["position"] = {"$regex": f"^{re.escape(position.strip())}", "$options": "i"}
     if q:
         flt["$or"] = [{"full_name": {"$regex": re.escape(q), "$options": "i"}},
-                      {"employee_id": {"$regex": re.escape(q), "$options": "i"}}]
+                      {"employee_id": {"$regex": re.escape(q), "$options": "i"}},
+                      {"position": {"$regex": re.escape(q), "$options": "i"}}]
     teachers = await db.users.find(flt, {"_id": 0}).sort("full_name", 1).to_list(2000)
     course_flt: dict = {"is_active": True}
     if me["role"] == "fasilitator":
@@ -68,7 +73,7 @@ async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, m
     rows = []
     for t in teachers:
         st = states[t["id"]]
-        mine = [c for c in courses if t["unit"] in c["units"]]
+        mine = [c for c in courses if course_matches_user(c, t)]
         rows.append({**{k: t[k] for k in ("id", "full_name", "employee_id", "unit", "position")},
                      "last_login_at": t.get("last_login_at"),
                      "avg_progress": _avg([summary(c, st)["progress"] for c in mine]) or 0,

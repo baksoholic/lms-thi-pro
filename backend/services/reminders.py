@@ -8,7 +8,7 @@ from emailer import EMAIL_FROM_NAME, EmailError, EmailPaused, email_mode, send_e
 from lib.dates import today_iso
 from lib.db import db
 from models.schemas import new_id, now_utc
-from services.progress import load_states
+from services.progress import course_matches_user, load_states
 
 logger = logging.getLogger(__name__)
 DAYS_AHEAD = 3
@@ -30,7 +30,7 @@ async def pending_reminders() -> list[dict]:
     for t in teachers:
         st = states[t["id"]]
         items = []
-        for c in (c for c in courses if t["unit"] in c["units"]):
+        for c in (c for c in courses if course_matches_user(c, t)):
             if c["id"] in st.certs:
                 continue
             for m in c.get("modules", []):
