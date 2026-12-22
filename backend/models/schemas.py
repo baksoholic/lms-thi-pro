@@ -177,6 +177,42 @@ class ReminderRunOut(BaseModel):
     run_id: str
 
 
+class ActivityLogOut(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    employee_id: str
+    unit: str
+    role: str
+    email: str
+    kind: str
+    text: str
+    at: datetime
+
+
+class ActivityLogsPage(BaseModel):
+    items: list[ActivityLogOut]
+    total: int
+
+
+class CollectionStat(BaseModel):
+    name: str
+    count: int
+
+
+class DatabaseStatsOut(BaseModel):
+    db_name: str
+    total_documents: int
+    collections: list[CollectionStat]
+
+
+class DatabaseRestoreOut(BaseModel):
+    ok: bool
+    collections_restored: int
+    documents_restored: int
+    backup_created_at: Optional[str] = None
+
+
 # ---------- courses ----------
 class Question(BaseModel):
     id: str = Field(default_factory=new_id)

@@ -70,6 +70,27 @@ export interface ReminderRecipient { full_name: string; email: string; unit: str
 export interface ReminderRun { run_id: string; due_date: string; sent: number; skipped: number; failed: number; note: string | null; at: string }
 export interface ReminderPreview { due_date: string; email_mode: "smtp" | "unconfigured"; recipients: ReminderRecipient[]; last_run: ReminderRun | null }
 export interface ReminderRunOut { accepted: boolean; run_id: string }
+export interface ActivityLog {
+  id: string;
+  user_id: string;
+  user_name: string;
+  employee_id: string;
+  unit: string;
+  role: string;
+  email: string;
+  kind: string;
+  text: string;
+  at: string;
+}
+export interface ActivityLogsPage { items: ActivityLog[]; total: number }
+export interface CollectionStat { name: string; count: number }
+export interface DatabaseStats { db_name: string; total_documents: number; collections: CollectionStat[] }
+export interface DatabaseRestoreOut {
+  ok: boolean;
+  collections_restored: number;
+  documents_restored: number;
+  backup_created_at: string | null;
+}
 export interface CertificateVerify {
   valid: boolean;
   serial: string;

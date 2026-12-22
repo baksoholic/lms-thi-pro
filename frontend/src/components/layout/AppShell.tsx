@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet } from "react-router-dom";
 import {
-  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users, ShieldCheck,
+  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users, ShieldCheck, History, Database,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
@@ -36,6 +36,8 @@ const NAV_ADMIN = [
 const NAV_SUPERADMIN = [
   ...NAV_ADMIN.slice(0, -1),
   { to: "/admin/users", label: "Kelola Pengguna", icon: Users, id: "admin-users" },
+  { to: "/admin/logs", label: "Log Pengguna", icon: History, id: "admin-logs" },
+  { to: "/admin/database", label: "Backup & Restore", icon: Database, id: "admin-database" },
   { to: "/admin/integrations", label: "Integrasi", icon: Plug, id: "admin-integrations" },
   { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
 ];

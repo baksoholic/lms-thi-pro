@@ -17,6 +17,7 @@ from lib.db import db
 from models.schemas import AuthConfig, ChangePasswordIn, PasswordLoginIn, User, now_utc
 from services import google_oauth, hrms_sso
 from services.drive import drive_configured
+from services.progress import log_activity
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ async def password_login(body: PasswordLoginIn, response: Response):
         raise HTTPException(403, "Akun ini berstatus tidak aktif")
     await db.users.update_one({"id": user["id"]}, {"$set": {"last_login_at": now_utc()}})
     await create_session(response, user["id"])
+    await log_activity(user["id"], "auth", "Login menggunakan email & kata sandi")
     return User(**serialize_user(user))
 
 
@@ -61,6 +63,7 @@ async def change_password(body: ChangePasswordIn, user: dict = Depends(current_u
         {"id": user["id"]},
         {"$set": {"password_hash": hash_password(body.new_password), "updated_at": now_utc()}},
     )
+    await log_activity(user["id"], "security", "Memperbarui kata sandi akun")
     return {"ok": True, "message": "Kata sandi berhasil diperbarui"}
 
 
@@ -92,6 +95,7 @@ async def google_unlink(user: dict = Depends(current_user)):
         {"id": user["id"]},
         {"$unset": {"google_email": "", "google_verified_at": ""}, "$set": {"updated_at": now_utc()}},
     )
+    await log_activity(user["id"], "security", "Melepas tautan akun Google")
     return {"ok": True}
 
 
@@ -129,6 +133,7 @@ async def google_callback(request: Request, code: str = Query(""), state: str = 
             {"id": uid},
             {"$set": {"google_email": email, "google_verified_at": now_utc(), "updated_at": now_utc()}},
         )
+        await log_activity(uid, "security", f"Memverifikasi akun Google ({email})")
         resp = RedirectResponse("/account?google=linked", status_code=302)
         resp.delete_cookie(GOOGLE_STATE_COOKIE, path="/api/auth", httponly=True, secure=cookie_secure(), samesite="lax")
         return resp
@@ -148,6 +153,7 @@ async def google_callback(request: Request, code: str = Query(""), state: str = 
     resp = RedirectResponse("/dashboard", status_code=302)
     resp.delete_cookie(GOOGLE_STATE_COOKIE, path="/api/auth", httponly=True, secure=cookie_secure(), samesite="lax")
     await create_session(resp, user["id"])
+    await log_activity(user["id"], "auth", f"Login menggunakan Google ({email})")
     return resp
 
 
@@ -182,6 +188,7 @@ async def hrms_callback(request: Request, code: str = Query(""), state: str = Qu
     resp = RedirectResponse("/dashboard", status_code=302)
     resp.delete_cookie(STATE_COOKIE, path="/api/auth", httponly=True, secure=cookie_secure(), samesite="lax")
     await create_session(resp, user["id"])
+    await log_activity(user["id"], "auth", "Login melalui SSO HRMS THI")
     return resp
 
 

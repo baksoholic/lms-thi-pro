@@ -14,6 +14,8 @@ import CourseBuilder from "@/pages/admin/CourseBuilder";
 import ReviewQueue from "@/pages/admin/ReviewQueue";
 import OfflineTrainings from "@/pages/admin/OfflineTrainings";
 import Users from "@/pages/admin/Users";
+import UserLogs from "@/pages/admin/UserLogs";
+import DatabaseBackup from "@/pages/admin/DatabaseBackup";
 import Integrations from "@/pages/admin/Integrations";
 import Settings from "@/pages/admin/Settings";
 import VerifyCertificate from "@/pages/VerifyCertificate";
@@ -48,6 +50,8 @@ export default function App() {
           <Route path="/admin/offline-trainings" element={<AdminOnly><OfflineTrainings /></AdminOnly>} />
           <Route path="/admin/settings" element={<AdminOnly><Settings /></AdminOnly>} />
           <Route path="/admin/users" element={<SuperAdminOnly><Users /></SuperAdminOnly>} />
+          <Route path="/admin/logs" element={<SuperAdminOnly><UserLogs /></SuperAdminOnly>} />
+          <Route path="/admin/database" element={<SuperAdminOnly><DatabaseBackup /></SuperAdminOnly>} />
           <Route path="/admin/integrations" element={<SuperAdminOnly><Integrations /></SuperAdminOnly>} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
