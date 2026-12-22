@@ -3,7 +3,7 @@ import { Moon, Sun, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
 import { STATUS_META, GRAD_META } from "@/lib/format";
-import { UNITS } from "@/lib/types";
+import { useUnitCodes } from "@/hooks/useUnits";
 import type { GraduationStatus, SubmissionStatus } from "@/lib/types";
 
 export const btnPrimary =
@@ -87,7 +87,8 @@ export function GradBadge({ status, testId }: { status: GraduationStatus; testId
 }
 
 export function UnitChips({ value, onChange, testPrefix = "unit-filter" }: { value: string; onChange: (v: string) => void; testPrefix?: string }) {
-  const items = ["", ...UNITS];
+  const unitCodes = useUnitCodes();
+  const items = ["", ...unitCodes];
   return (
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter unit">
       {items.map((u) => {

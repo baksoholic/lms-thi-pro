@@ -2,16 +2,29 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Pencil, Eye } from "lucide-react";
 import { EmptyState, GlassCard, PageHeader, Skeleton, btnGold, btnGhost } from "@/components/common";
+import { useMe } from "@/hooks/useMe";
 import { apiGet } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import type { CourseSummary } from "@/lib/types";
 
 export default function AdminCourses() {
-  const { data, isLoading } = useQuery({ queryKey: ["courses", "admin-list"], queryFn: () => apiGet<CourseSummary[]>("/courses") });
+  const me = useMe();
+  const { data, isLoading } = useQuery({
+    queryKey: ["courses", "admin-list", me.role],
+    queryFn: () => apiGet<CourseSummary[]>("/courses?mine=true"),
+  });
   return (
     <>
-      <PageHeader overline="Fasilitator" title="Kelola Kursus" subtitle="Atur kursus, modul/pertemuan, video, tugas, kuis formatif, dan tes kelulusan."
-        actions={<Link to="/admin/courses/new" className={btnGold} data-testid="admin-new-course-btn"><Plus className="size-4" /> Kursus Baru</Link>} />
+      <PageHeader
+        overline={me.role === "fasilitator" ? "Fasilitator" : "Admin"}
+        title="Kelola Kursus"
+        subtitle={
+          me.role === "fasilitator"
+            ? "Buat kursus baru dan kelola modul, kuis, serta tugas pada kursus yang Anda buat sendiri."
+            : "Atur seluruh kursus, modul/pertemuan, video, tugas, kuis formatif, dan tes kelulusan."
+        }
+        actions={<Link to="/admin/courses/new" className={btnGold} data-testid="admin-new-course-btn"><Plus className="size-4" /> Kursus Baru</Link>}
+      />
       {isLoading ? <Skeleton className="h-64" /> : data?.length ? (
         <div className="grid gap-3" data-testid="admin-course-list">
           {data.map((c) => (
@@ -24,7 +37,10 @@ export default function AdminCourses() {
                   {!c.is_active && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">Diarsipkan</span>}
                 </div>
                 <p className="mt-1 font-bold">{c.title}</p>
-                <p className="text-xs text-muted-foreground">{c.module_count} modul · batas {fmtDate(c.deadline)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {c.module_count} modul · batas {fmtDate(c.deadline)}
+                  {c.created_by_name && <> · oleh {c.created_by_name}</>}
+                </p>
               </div>
               <div className="flex gap-2">
                 <Link to={`/courses/${c.id}`} className={btnGhost} data-testid={`admin-course-preview-${c.id}`}><Eye className="size-4" /> Pratinjau</Link>
@@ -33,7 +49,7 @@ export default function AdminCourses() {
             </GlassCard>
           ))}
         </div>
-      ) : <EmptyState title="Belum ada kursus" testId="admin-courses-empty" />}
+      ) : <EmptyState title="Belum ada kursus" text={me.role === "fasilitator" ? "Klik Kursus Baru untuk membuat kursus pertama Anda." : undefined} testId="admin-courses-empty" />}
     </>
   );
 }

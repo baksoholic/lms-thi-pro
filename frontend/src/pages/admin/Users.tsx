@@ -4,21 +4,23 @@ import { Loader2, Plus, ShieldAlert, ShieldCheck, UserCheck, UserPlus, UserX, Us
 import { toast } from "sonner";
 import { EmptyState, GlassCard, PageHeader, SearchBox, Skeleton, UnitChips, btnGhost, btnPrimary, inputCls } from "@/components/common";
 import { useMe } from "@/hooks/useMe";
+import { useUnitCodes } from "@/hooks/useUnits";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { errMsg, fmtDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { UNITS } from "@/lib/types";
 import type { Role, Unit, User, UserCreateIn } from "@/lib/types";
 
 const ROLE_LABEL: Record<Role, string> = {
   guru: "Guru",
+  fasilitator: "Fasilitator",
   viewer: "Pengurus Yayasan",
-  admin: "Admin / Fasilitator",
+  admin: "Admin",
   superadmin: "Super Admin",
 };
 
 const ROLE_BADGE: Record<Role, string> = {
   guru: "bg-brand-soft text-brand",
+  fasilitator: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
   viewer: "bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300",
   admin: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
   superadmin: "bg-gold-soft text-amber-800 dark:text-gold",
@@ -37,6 +39,7 @@ const EMPTY_FORM: UserCreateIn = {
 
 export default function Users() {
   const me = useMe();
+  const unitCodes = useUnitCodes();
   const qc = useQueryClient();
   const [unit, setUnit] = useState("");
   const [roleFilter, setRoleFilter] = useState<"" | Role>("");
@@ -174,7 +177,7 @@ export default function Users() {
                 className={cn(inputCls, "mt-1")}
                 data-testid="create-user-unit"
               >
-                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                {unitCodes.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </label>
             <label className="block text-xs font-semibold">
@@ -186,8 +189,9 @@ export default function Users() {
                 data-testid="create-user-role"
               >
                 <option value="viewer">Pengurus Yayasan (Viewer)</option>
+                <option value="fasilitator">Fasilitator</option>
                 <option value="guru">Guru</option>
-                <option value="admin">Admin / Fasilitator</option>
+                <option value="admin">Admin</option>
                 <option value="superadmin">Super Admin</option>
               </select>
             </label>
@@ -224,6 +228,7 @@ export default function Users() {
           {([
             { v: "", label: "Semua Peran" },
             { v: "guru", label: "Guru" },
+            { v: "fasilitator", label: "Fasilitator" },
             { v: "viewer", label: "Pengurus Yayasan" },
             { v: "admin", label: "Admin" },
             { v: "superadmin", label: "Super Admin" },
@@ -307,8 +312,9 @@ export default function Users() {
                       data-testid={`user-role-select-${u.employee_id}`}
                     >
                       <option value="guru">Guru</option>
+                      <option value="fasilitator">Fasilitator</option>
                       <option value="viewer">Pengurus Yayasan (Viewer)</option>
-                      <option value="admin">Admin / Fasilitator</option>
+                      <option value="admin">Admin</option>
                       <option value="superadmin">Super Admin</option>
                     </select>
 

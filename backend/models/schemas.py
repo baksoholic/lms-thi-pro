@@ -5,10 +5,11 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-Unit = Literal["TKIT", "SDIT", "SMPIT", "SMAIT"]
-Role = Literal["guru", "viewer", "admin", "superadmin"]
+Unit = str
+Role = Literal["guru", "fasilitator", "viewer", "admin", "superadmin"]
 SubmissionStatus = Literal["menunggu_review", "perlu_revisi", "selesai"]
-UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
+DEFAULT_UNITS: list[str] = ["TKIT", "SDIT", "SMPIT", "SMAIT"]
+UNITS: list[str] = DEFAULT_UNITS
 
 
 def new_id() -> str:
@@ -195,6 +196,17 @@ class ActivityLogsPage(BaseModel):
     total: int
 
 
+class UnitIn(BaseModel):
+    code: str = Field(min_length=2, max_length=32)
+    name: str = Field(min_length=2, max_length=120)
+    is_active: bool = True
+    order: int = 0
+
+
+class UnitItem(UnitIn):
+    id: str
+
+
 class CollectionStat(BaseModel):
     name: str
     count: int
@@ -277,6 +289,8 @@ class CourseIn(BaseModel):
 
 class Course(CourseIn):
     id: str = Field(default_factory=new_id)
+    created_by: Optional[str] = None
+    created_by_name: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -294,6 +308,8 @@ class CourseSummary(BaseModel):
     progress: int
     graduation_status: Literal["belum_mulai", "berjalan", "lulus"]
     best_final_score: Optional[int] = None
+    created_by: Optional[str] = None
+    created_by_name: Optional[str] = None
 
 
 class FileMeta(BaseModel):

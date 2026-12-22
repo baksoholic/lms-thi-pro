@@ -75,8 +75,14 @@ async def current_user(request: Request) -> dict:
 
 
 async def require_analytics(user: dict = Depends(current_user)) -> dict:
-    if user["role"] not in ("viewer", "admin", "superadmin"):
-        raise HTTPException(403, "Khusus viewer, admin, atau super admin")
+    if user["role"] not in ("fasilitator", "viewer", "admin", "superadmin"):
+        raise HTTPException(403, "Khusus fasilitator, viewer, admin, atau super admin")
+    return user
+
+
+async def require_course_manager(user: dict = Depends(current_user)) -> dict:
+    if user["role"] not in ("fasilitator", "admin", "superadmin"):
+        raise HTTPException(403, "Khusus fasilitator, admin, atau super admin")
     return user
 
 

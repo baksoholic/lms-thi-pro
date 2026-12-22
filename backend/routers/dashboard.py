@@ -4,9 +4,10 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 
 from lib.auth import current_user, require_analytics
+from lib.bootstrap import ensure_default_units
 from lib.dates import today_iso
 from lib.db import db
-from models.schemas import UNITS, AdminDashboard, GuruDashboard
+from models.schemas import AdminDashboard, GuruDashboard
 from services.progress import best_final, load_states, submission_out, summary
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -46,7 +47,11 @@ async def guru_dashboard(user: dict = Depends(current_user)):
 
 
 @router.get("/admin", response_model=AdminDashboard)
-async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, _: dict = Depends(require_analytics)):
+async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, me: dict = Depends(require_analytics)):
+    await ensure_default_units()
+    active_unit_docs = await db.units.find({"is_active": True}, {"_id": 0, "code": 1}).sort([("order", 1), ("code", 1)]).to_list(200)
+    unit_codes = [u["code"] for u in active_unit_docs]
+
     flt: dict = {"role": "guru"}
     if unit:
         flt["unit"] = unit
@@ -54,7 +59,10 @@ async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, _
         flt["$or"] = [{"full_name": {"$regex": re.escape(q), "$options": "i"}},
                       {"employee_id": {"$regex": re.escape(q), "$options": "i"}}]
     teachers = await db.users.find(flt, {"_id": 0}).sort("full_name", 1).to_list(2000)
-    courses = await db.courses.find({"is_active": True}, {"_id": 0}).to_list(500)
+    course_flt: dict = {"is_active": True}
+    if me["role"] == "fasilitator":
+        course_flt["created_by"] = me["id"]
+    courses = await db.courses.find(course_flt, {"_id": 0}).to_list(500)
     course_map = {c["id"]: c for c in courses}
     states = await load_states([t["id"] for t in teachers])
     rows = []
@@ -67,12 +75,15 @@ async def admin_dashboard(unit: Optional[str] = None, q: Optional[str] = None, _
                      "graduated": len([c for c in mine if c["id"] in st.certs]),
                      "avg_score": _avg([best_final(c, st) for c in mine])})
     units = []
-    for u in (UNITS if not unit else [unit]):
+    for u in (unit_codes if not unit else [unit]):
         r = [x for x in rows if x["unit"] == u]
         units.append({"unit": u, "teachers": len(r), "avg_progress": _avg([x["avg_progress"] for x in r]) or 0,
                       "avg_score": _avg([x["avg_score"] for x in r]), "graduated": sum(x["graduated"] for x in r)})
     teacher_map = {t["id"]: t for t in teachers}
-    pending_docs = [s for st in states.values() for s in st.subs.values() if s["status"] == "menunggu_review"]
+    pending_docs = [
+        s for st in states.values() for s in st.subs.values()
+        if s["status"] == "menunggu_review" and s["course_id"] in course_map
+    ]
     pending_docs.sort(key=lambda d: d["submitted_at"], reverse=True)
     pending = [submission_out(d, teacher_map[d["user_id"]], course_map.get(d["course_id"], {})) for d in pending_docs]
     acts = await db.activities.find({"user_id": {"$in": list(teacher_map)}}, {"_id": 0}).sort("at", -1).to_list(10)

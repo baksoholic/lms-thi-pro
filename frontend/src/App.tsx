@@ -14,11 +14,19 @@ import CourseBuilder from "@/pages/admin/CourseBuilder";
 import ReviewQueue from "@/pages/admin/ReviewQueue";
 import OfflineTrainings from "@/pages/admin/OfflineTrainings";
 import Users from "@/pages/admin/Users";
+import MasterUnits from "@/pages/admin/MasterUnits";
 import UserLogs from "@/pages/admin/UserLogs";
 import DatabaseBackup from "@/pages/admin/DatabaseBackup";
 import Integrations from "@/pages/admin/Integrations";
 import Settings from "@/pages/admin/Settings";
 import VerifyCertificate from "@/pages/VerifyCertificate";
+
+function CourseManagerOnly({ children }: { children: React.ReactNode }) {
+  const me = useMe();
+  return me.role === "fasilitator" || me.role === "admin" || me.role === "superadmin"
+    ? <>{children}</>
+    : <Navigate to="/dashboard" replace />;
+}
 
 function AdminOnly({ children }: { children: React.ReactNode }) {
   const me = useMe();
@@ -44,12 +52,13 @@ export default function App() {
           <Route path="/assignments" element={<MyAssignments />} />
           <Route path="/certificates" element={<Certificates />} />
           <Route path="/account" element={<AccountSecurity />} />
-          <Route path="/admin/courses" element={<AdminOnly><AdminCourses /></AdminOnly>} />
-          <Route path="/admin/courses/:courseId" element={<AdminOnly><CourseBuilder /></AdminOnly>} />
-          <Route path="/admin/review" element={<AdminOnly><ReviewQueue /></AdminOnly>} />
+          <Route path="/admin/courses" element={<CourseManagerOnly><AdminCourses /></CourseManagerOnly>} />
+          <Route path="/admin/courses/:courseId" element={<CourseManagerOnly><CourseBuilder /></CourseManagerOnly>} />
+          <Route path="/admin/review" element={<CourseManagerOnly><ReviewQueue /></CourseManagerOnly>} />
           <Route path="/admin/offline-trainings" element={<AdminOnly><OfflineTrainings /></AdminOnly>} />
           <Route path="/admin/settings" element={<AdminOnly><Settings /></AdminOnly>} />
           <Route path="/admin/users" element={<SuperAdminOnly><Users /></SuperAdminOnly>} />
+          <Route path="/admin/units" element={<SuperAdminOnly><MasterUnits /></SuperAdminOnly>} />
           <Route path="/admin/logs" element={<SuperAdminOnly><UserLogs /></SuperAdminOnly>} />
           <Route path="/admin/database" element={<SuperAdminOnly><DatabaseBackup /></SuperAdminOnly>} />
           <Route path="/admin/integrations" element={<SuperAdminOnly><Integrations /></SuperAdminOnly>} />

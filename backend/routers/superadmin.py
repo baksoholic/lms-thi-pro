@@ -10,19 +10,101 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from starlette.concurrency import run_in_threadpool
 
 from lib.auth import SESSION_COOKIE, require_superadmin
+from lib.bootstrap import ensure_default_units
 from lib.db import db, ensure_indexes
-from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, now_utc
+from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, UnitIn, UnitItem, new_id, now_utc
 from services.integration_config import load_integration_config
 from services.progress import log_activity
 
-router = APIRouter(prefix="/admin", tags=["superadmin"])
+router = APIRouter(tags=["superadmin"])
 logger = logging.getLogger(__name__)
 
 BACKUP_FORMAT = "lms-thi-mongo-backup"
 MAX_RESTORE_BYTES = 50 * 1024 * 1024
+UNIT_CODE_RE = re.compile(r"^[A-Z0-9_-]{2,32}$")
 
 
-@router.get("/logs", response_model=ActivityLogsPage)
+@router.get("/units", response_model=list[UnitItem])
+async def list_active_units():
+    await ensure_default_units()
+    return await db.units.find({"is_active": True}, {"_id": 0}).sort([("order", 1), ("code", 1)]).to_list(200)
+
+
+@router.get("/admin/units", response_model=list[UnitItem])
+async def list_all_units(_: dict = Depends(require_superadmin)):
+    await ensure_default_units()
+    return await db.units.find({}, {"_id": 0}).sort([("order", 1), ("code", 1)]).to_list(200)
+
+
+@router.post("/admin/units", response_model=UnitItem, status_code=201)
+async def create_unit(body: UnitIn, admin: dict = Depends(require_superadmin)):
+    await ensure_default_units()
+    code = body.code.strip().upper()
+    if not UNIT_CODE_RE.match(code):
+        raise HTTPException(422, "Kode unit harus 2–32 karakter (huruf kapital, angka, - atau _)")
+    if await db.units.find_one({"code": code}):
+        raise HTTPException(409, f"Kode unit {code} sudah terdaftar")
+    doc = {
+        "id": new_id(),
+        "code": code,
+        "name": body.name.strip(),
+        "is_active": body.is_active,
+        "order": body.order,
+        "created_at": now_utc(),
+    }
+    await db.units.insert_one(doc.copy())
+    await log_activity(admin["id"], "module", f"Menambahkan master unit {code} ({doc['name']})")
+    return UnitItem(**doc)
+
+
+@router.put("/admin/units/{unit_id}", response_model=UnitItem)
+async def update_unit(unit_id: str, body: UnitIn, admin: dict = Depends(require_superadmin)):
+    existing = await db.units.find_one({"id": unit_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(404, "Unit tidak ditemukan")
+    new_code = body.code.strip().upper()
+    if not UNIT_CODE_RE.match(new_code):
+        raise HTTPException(422, "Kode unit harus 2–32 karakter (huruf kapital, angka, - atau _)")
+    old_code = existing["code"]
+    if new_code != old_code and await db.units.find_one({"code": new_code, "id": {"$ne": unit_id}}):
+        raise HTTPException(409, f"Kode unit {new_code} sudah digunakan")
+
+    upd = {
+        "code": new_code,
+        "name": body.name.strip(),
+        "is_active": body.is_active,
+        "order": body.order,
+        "updated_at": now_utc(),
+    }
+    await db.units.update_one({"id": unit_id}, {"$set": upd})
+    if new_code != old_code:
+        await db.users.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
+        await db.hrms_directory.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
+        await db.certificates.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
+        await db.courses.update_many({"units": old_code}, {"$set": {"units.$[el]": new_code}}, array_filters=[{"el": old_code}])
+    await log_activity(admin["id"], "module", f"Memperbarui master unit {old_code} -> {new_code}")
+    return UnitItem(**{**existing, **upd})
+
+
+@router.delete("/admin/units/{unit_id}")
+async def delete_unit(unit_id: str, admin: dict = Depends(require_superadmin)):
+    existing = await db.units.find_one({"id": unit_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(404, "Unit tidak ditemukan")
+    code = existing["code"]
+    used_users = await db.users.count_documents({"unit": code})
+    used_courses = await db.courses.count_documents({"units": code})
+    if used_users > 0 or used_courses > 0:
+        raise HTTPException(
+            400,
+            f"Unit {code} masih digunakan oleh {used_users} pengguna dan {used_courses} kursus. Nonaktifkan saja jika tidak dipakai lagi.",
+        )
+    await db.units.delete_one({"id": unit_id})
+    await log_activity(admin["id"], "module", f"Menghapus master unit {code}")
+    return {"ok": True}
+
+
+@router.get("/admin/logs", response_model=ActivityLogsPage)
 async def list_activity_logs(
     kind: Optional[str] = None,
     unit: Optional[str] = None,
@@ -75,7 +157,7 @@ async def list_activity_logs(
     return {"items": items[:limit], "total": total}
 
 
-@router.get("/database/stats", response_model=DatabaseStatsOut)
+@router.get("/admin/database/stats", response_model=DatabaseStatsOut)
 async def database_stats(_: dict = Depends(require_superadmin)):
     names = sorted(n for n in await db.list_collection_names() if not n.startswith("system."))
     cols = []
@@ -87,7 +169,7 @@ async def database_stats(_: dict = Depends(require_superadmin)):
     return {"db_name": db.name, "total_documents": total, "collections": cols}
 
 
-@router.get("/database/backup")
+@router.get("/admin/database/backup")
 async def download_database_backup(admin: dict = Depends(require_superadmin)):
     names = sorted(n for n in await db.list_collection_names() if not n.startswith("system."))
     collections: dict[str, list] = {}
@@ -122,7 +204,7 @@ def _parse_backup(raw: bytes) -> dict:
     return data
 
 
-@router.post("/database/restore", response_model=DatabaseRestoreOut)
+@router.post("/admin/database/restore", response_model=DatabaseRestoreOut)
 async def restore_database_backup(
     request: Request,
     file: UploadFile = File(...),

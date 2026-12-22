@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet } from "react-router-dom";
 import {
-  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users, ShieldCheck, History, Database,
+  LayoutDashboard, BookOpen, ClipboardList, Award, Settings2, Inbox, LogOut, Menu, GraduationCap, Plug, SlidersHorizontal, Users, ShieldCheck, History, Database, Building2,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
@@ -24,6 +24,13 @@ const NAV_VIEWER = [
   { to: "/courses", label: "Katalog Kursus", icon: BookOpen, id: "courses" },
   { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
 ];
+const NAV_FASILITATOR = [
+  { to: "/dashboard", label: "Analitik Kursus Saya", icon: LayoutDashboard, id: "dashboard" },
+  { to: "/admin/courses", label: "Kelola Kursus", icon: Settings2, id: "admin-courses" },
+  { to: "/admin/review", label: "Review Tugas", icon: Inbox, id: "admin-review" },
+  { to: "/courses", label: "Katalog Kursus", icon: BookOpen, id: "courses" },
+  { to: "/account", label: "Keamanan Akun", icon: ShieldCheck, id: "account" },
+];
 const NAV_ADMIN = [
   { to: "/dashboard", label: "Analitik", icon: LayoutDashboard, id: "dashboard" },
   { to: "/admin/courses", label: "Kelola Kursus", icon: Settings2, id: "admin-courses" },
@@ -36,6 +43,7 @@ const NAV_ADMIN = [
 const NAV_SUPERADMIN = [
   ...NAV_ADMIN.slice(0, -1),
   { to: "/admin/users", label: "Kelola Pengguna", icon: Users, id: "admin-users" },
+  { to: "/admin/units", label: "Master Unit", icon: Building2, id: "admin-units" },
   { to: "/admin/logs", label: "Log Pengguna", icon: History, id: "admin-logs" },
   { to: "/admin/database", label: "Backup & Restore", icon: Database, id: "admin-database" },
   { to: "/admin/integrations", label: "Integrasi", icon: Plug, id: "admin-integrations" },
@@ -64,9 +72,11 @@ function NavList({ user, onNavigate }: { user: User; onNavigate?: () => void }) 
       ? NAV_SUPERADMIN
       : user.role === "admin"
         ? NAV_ADMIN
-        : user.role === "viewer"
-          ? NAV_VIEWER
-          : NAV_GURU;
+        : user.role === "fasilitator"
+          ? NAV_FASILITATOR
+          : user.role === "viewer"
+            ? NAV_VIEWER
+            : NAV_GURU;
   return (
     <nav className="flex flex-col gap-1">
       {items.map(({ to, label, icon: Icon, id }) => (
@@ -109,10 +119,12 @@ function UserBlock({ user }: { user: User }) {
           {user.role === "superadmin"
             ? "Super Admin"
             : user.role === "admin"
-              ? "Admin / Fasilitator"
-              : user.role === "viewer"
-                ? "Pengurus Yayasan"
-                : "Guru"}
+              ? "Admin"
+              : user.role === "fasilitator"
+                ? "Fasilitator"
+                : user.role === "viewer"
+                  ? "Pengurus Yayasan"
+                  : "Guru"}
         </span>
         <span className="font-mono text-muted-foreground">{user.employee_id}</span>
       </div>

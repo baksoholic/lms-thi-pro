@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from emailer import EMAIL_REPLY_TO, SMTP_DEFAULTS, email_mode, reply_to_email
-from lib.auth import hash_password, require_admin, require_superadmin, serialize_user
+from lib.auth import hash_password, require_admin, require_course_manager, require_superadmin, serialize_user
 from lib.db import db
 from models.schemas import (Course, CourseIn, DriveCheck, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
                             Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, new_id, now_utc)
@@ -214,7 +214,7 @@ async def update_user_status(user_id: str, body: UserStatusIn, admin: dict = Dep
 
 
 @router.post("/courses/thumbnail")
-async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depends(require_admin)):
+async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depends(require_course_manager)):
     ext = THUMBNAIL_TYPES.get(file.content_type or "")
     if not ext:
         raise HTTPException(400, "Format gambar sampul harus PNG, JPG, WEBP, atau GIF")
@@ -230,7 +230,7 @@ async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depend
 
 
 @router.post("/modules/material")
-async def upload_module_material(file: UploadFile = File(...), _: dict = Depends(require_admin)):
+async def upload_module_material(file: UploadFile = File(...), _: dict = Depends(require_course_manager)):
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if ext not in MATERIAL_MIMES:
         raise HTTPException(400, "Format modul harus PDF, DOCX, PPTX, XLSX, ZIP, atau gambar (PNG/JPG/WEBP)")
@@ -272,10 +272,12 @@ async def upload_module_material(file: UploadFile = File(...), _: dict = Depends
 
 
 @router.get("/courses/{course_id}", response_model=Course)
-async def get_course(course_id: str, _: dict = Depends(require_admin)):
+async def get_course(course_id: str, user: dict = Depends(require_course_manager)):
     doc = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Kursus tidak ditemukan")
+    if user["role"] == "fasilitator" and doc.get("created_by") != user["id"]:
+        raise HTTPException(403, "Anda hanya dapat mengelola kursus yang Anda buat sendiri")
     return doc
 
 
@@ -290,32 +292,43 @@ def _validate(body: CourseIn) -> None:
 
 
 @router.post("/courses", response_model=Course)
-async def create_course(body: CourseIn, admin: dict = Depends(require_admin)):
+async def create_course(body: CourseIn, user: dict = Depends(require_course_manager)):
     _validate(body)
-    course = Course(**body.model_dump())
+    course = Course(**body.model_dump(), created_by=user["id"], created_by_name=user["full_name"])
     await db.courses.insert_one(course.model_dump())
-    await log_activity(admin["id"], "module", f"Membuat kursus \"{course.title}\"")
+    await log_activity(user["id"], "module", f"Membuat kursus \"{course.title}\"")
     return course
 
 
 @router.put("/courses/{course_id}", response_model=Course)
-async def update_course(course_id: str, body: CourseIn, _: dict = Depends(require_admin)):
+async def update_course(course_id: str, body: CourseIn, user: dict = Depends(require_course_manager)):
     existing = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not existing:
         raise HTTPException(404, "Kursus tidak ditemukan")
+    if user["role"] == "fasilitator" and existing.get("created_by") != user["id"]:
+        raise HTTPException(403, "Anda hanya dapat mengubah kursus yang Anda buat sendiri")
     _validate(body)
-    course = Course(**body.model_dump(), id=course_id, created_at=existing["created_at"])
+    course = Course(
+        **body.model_dump(),
+        id=course_id,
+        created_by=existing.get("created_by") or user["id"],
+        created_by_name=existing.get("created_by_name") or user["full_name"],
+        created_at=existing["created_at"],
+    )
     await db.courses.update_one({"id": course_id}, {"$set": course.model_dump()})
     return course
 
 
 @router.get("/submissions", response_model=list[Submission])
 async def list_submissions(status: Optional[str] = None, unit: Optional[str] = None, q: Optional[str] = None,
-                           _: dict = Depends(require_admin)):
+                           user: dict = Depends(require_course_manager)):
+    course_flt: dict = {"created_by": user["id"]} if user["role"] == "fasilitator" else {}
+    courses = {c["id"]: c async for c in db.courses.find(course_flt, {"_id": 0})}
     flt: dict = {"status": status} if status else {}
+    if user["role"] == "fasilitator":
+        flt["course_id"] = {"$in": list(courses)}
     docs = await db.submissions.find(flt, {"_id": 0}).sort("submitted_at", -1).to_list(1000)
     users = {u["id"]: u async for u in db.users.find({"id": {"$in": [d["user_id"] for d in docs]}}, {"_id": 0})}
-    courses = {c["id"]: c async for c in db.courses.find({}, {"_id": 0})}
     out = []
     pattern = re.compile(re.escape(q), re.I) if q else None
     for d in docs:
@@ -330,10 +343,13 @@ async def list_submissions(status: Optional[str] = None, unit: Optional[str] = N
 
 
 @router.patch("/submissions/{submission_id}/review", response_model=Submission)
-async def review_submission(submission_id: str, body: ReviewIn, admin: dict = Depends(require_admin)):
+async def review_submission(submission_id: str, body: ReviewIn, admin: dict = Depends(require_course_manager)):
     doc = await db.submissions.find_one({"id": submission_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Tugas tidak ditemukan")
+    course = await db.courses.find_one({"id": doc["course_id"]}, {"_id": 0}) or {}
+    if admin["role"] == "fasilitator" and course.get("created_by") != admin["id"]:
+        raise HTTPException(403, "Anda hanya dapat menilai tugas pada kursus yang Anda buat sendiri")
     if body.status == "selesai" and body.grade is None:
         raise HTTPException(422, "Isi nilai untuk menandai tugas selesai")
     upd = {"status": body.status, "grade": body.grade, "feedback": body.feedback, "reviewed_at": now_utc(),
@@ -341,7 +357,6 @@ async def review_submission(submission_id: str, body: ReviewIn, admin: dict = De
     await db.submissions.update_one({"id": submission_id}, {"$set": upd})
     doc.update(upd)
     user = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0}) or {}
-    course = await db.courses.find_one({"id": doc["course_id"]}, {"_id": 0}) or {}
     await log_activity(doc["user_id"], "review",
                        f"Tugas di \"{course.get('title', '-')}\" ditinjau: {STATUS_LABEL[body.status]}"
                        + (f" (nilai {body.grade})" if body.grade is not None else ""))

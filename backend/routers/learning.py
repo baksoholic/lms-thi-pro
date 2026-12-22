@@ -38,7 +38,11 @@ async def course_for(user: dict, course_id: str) -> dict:
     course = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not course:
         raise HTTPException(404, "Kursus tidak ditemukan")
-    if user["role"] not in ("viewer", "admin", "superadmin") and (not course.get("is_active", True) or user["unit"] not in course["units"]):
+    if user["role"] in ("viewer", "admin", "superadmin"):
+        return course
+    if user["role"] == "fasilitator" and course.get("created_by") == user["id"]:
+        return course
+    if not course.get("is_active", True) or user["unit"] not in course["units"]:
         raise HTTPException(403, "Kursus ini bukan untuk unit Anda")
     return course
 
@@ -51,12 +55,20 @@ def module_of(course: dict, module_id: str) -> dict:
 
 
 @router.get("/courses", response_model=list[CourseSummary])
-async def list_courses(unit: Optional[str] = None, q: Optional[str] = None, user: dict = Depends(current_user)):
+async def list_courses(unit: Optional[str] = None, q: Optional[str] = None, mine: bool = False,
+                       user: dict = Depends(current_user)):
     flt: dict = {}
-    if user["role"] not in ("viewer", "admin", "superadmin"):
+    if mine and user["role"] == "fasilitator":
+        flt = {"created_by": user["id"]}
+    elif user["role"] in ("viewer", "admin", "superadmin"):
+        if unit:
+            flt["units"] = unit
+    elif user["role"] == "fasilitator":
+        flt = {"$or": [{"created_by": user["id"]}, {"is_active": True, "units": user["unit"]}]}
+        if unit:
+            flt["units"] = unit
+    else:
         flt = {"is_active": True, "units": user["unit"]}
-    elif unit:
-        flt["units"] = unit
     if q:
         flt["title"] = {"$regex": re.escape(q), "$options": "i"}
     courses = await db.courses.find(flt, {"_id": 0}).sort("created_at", -1).to_list(500)
@@ -211,8 +223,15 @@ async def my_submissions(user: dict = Depends(current_user)):
 @router.get("/submissions/{submission_id}/file")
 async def submission_file(submission_id: str, user: dict = Depends(current_user)):
     doc = await db.submissions.find_one({"id": submission_id}, {"_id": 0})
-    if not doc or (user["role"] not in ("admin", "superadmin") and doc["user_id"] != user["id"]):
+    if not doc:
         raise HTTPException(404, "Berkas tidak ditemukan")
+    if user["role"] not in ("admin", "superadmin") and doc["user_id"] != user["id"]:
+        if user["role"] == "fasilitator":
+            course = await db.courses.find_one({"id": doc["course_id"]}, {"_id": 0, "created_by": 1}) or {}
+            if course.get("created_by") != user["id"]:
+                raise HTTPException(404, "Berkas tidak ditemukan")
+        else:
+            raise HTTPException(404, "Berkas tidak ditemukan")
     if not doc.get("storage_path"):
         raise HTTPException(404, "Berkas tersimpan di Google Drive, buka melalui tautan Drive")
     try:

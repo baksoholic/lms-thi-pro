@@ -30,6 +30,8 @@ INDEXES: dict[str, list[IndexModel]] = {
                    IndexModel([("expires_at", ASCENDING)], name="ttl", expireAfterSeconds=0)],
     "courses": [IndexModel([("id", ASCENDING)], name="id", unique=True),
                 IndexModel([("is_active", ASCENDING), ("units", ASCENDING)], name="active_units")],
+    "units": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+              IndexModel([("code", ASCENDING)], name="code", unique=True)],
     "module_progress": [IndexModel([("user_id", ASCENDING), ("course_id", ASCENDING), ("module_id", ASCENDING)],
                                    name="user_course_module", unique=True)],
     "submissions": [IndexModel([("id", ASCENDING)], name="id", unique=True),

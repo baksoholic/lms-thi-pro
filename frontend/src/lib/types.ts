@@ -1,9 +1,19 @@
 // Hand-written mirrors of backend/models/schemas.py — keep in sync.
-export type Unit = "TKIT" | "SDIT" | "SMPIT" | "SMAIT";
-export type Role = "guru" | "viewer" | "admin" | "superadmin";
+export type Unit = string;
+export type Role = "guru" | "fasilitator" | "viewer" | "admin" | "superadmin";
 export type SubmissionStatus = "menunggu_review" | "perlu_revisi" | "selesai";
 export type GraduationStatus = "belum_mulai" | "berjalan" | "lulus";
 export const UNITS: Unit[] = ["TKIT", "SDIT", "SMPIT", "SMAIT"];
+
+export interface UnitIn {
+  code: string;
+  name: string;
+  is_active: boolean;
+  order: number;
+}
+export interface UnitItem extends UnitIn {
+  id: string;
+}
 
 export interface User {
   id: string;
@@ -152,7 +162,12 @@ export interface CourseIn {
   modules: Module[];
   final_questions: Question[];
 }
-export interface Course extends CourseIn { id: string; created_at: string }
+export interface Course extends CourseIn {
+  id: string;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+}
 
 export interface CourseSummary {
   id: string;
@@ -168,6 +183,8 @@ export interface CourseSummary {
   progress: number;
   graduation_status: GraduationStatus;
   best_final_score: number | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
 }
 
 export interface FileMeta {

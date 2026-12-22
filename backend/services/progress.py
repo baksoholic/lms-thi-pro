@@ -77,7 +77,8 @@ def summary(course: dict, st: State) -> dict:
             "thumbnail": course.get("thumbnail", ""), "deadline": course.get("deadline"),
             "is_active": course.get("is_active", True), "module_count": len(mods),
             "completed_modules": done, "progress": progress, "graduation_status": status,
-            "best_final_score": best_final(course, st)}
+            "best_final_score": best_final(course, st),
+            "created_by": course.get("created_by"), "created_by_name": course.get("created_by_name")}
 
 
 async def log_activity(user_id: str, kind: str, text: str) -> None:

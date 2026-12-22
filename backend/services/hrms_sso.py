@@ -7,7 +7,7 @@ import httpx
 import jwt
 
 from lib.db import db
-from models.schemas import UNITS, now_utc
+from models.schemas import now_utc
 from services.integration_config import get_setting
 
 ISSUER = "hrms.thi.web.id"
@@ -69,7 +69,7 @@ async def exchange_code(code: str) -> str:
 def verify_id_token(token: str) -> dict:
     claims = jwt.decode(token, cfg("HRMS_JWT_SECRET"), algorithms=["HS256"],
                         audience=cfg("HRMS_CLIENT_ID"), issuer=ISSUER)
-    if claims.get("unit") not in UNITS or claims.get("role") not in ("guru", "admin", "superadmin"):
+    if not str(claims.get("unit") or "").strip() or claims.get("role") not in ("guru", "fasilitator", "viewer", "admin", "superadmin"):
         raise ValueError("invalid claims")
     return claims
 

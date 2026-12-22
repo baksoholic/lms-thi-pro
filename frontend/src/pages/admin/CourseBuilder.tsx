@@ -8,7 +8,7 @@ import { GlassCard, PageHeader, Skeleton, btnPrimary, btnGhost, inputCls } from 
 import { apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import { errMsg, toEmbed } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { UNITS } from "@/lib/types";
+import { useUnitCodes } from "@/hooks/useUnits";
 import type { Course, CourseIn, Module, ModuleMaterial, Question } from "@/lib/types";
 
 const uid = () => crypto.randomUUID();
@@ -18,10 +18,10 @@ const newQuestion = (type: "mcq" | "essay" = "mcq"): Question => ({
 const newModule = (n: number): Module => ({
   id: uid(), title: `Pertemuan ${n}`, description: "", video_url: "", content: "", duration_minutes: 20, assignment: null, materials: [], quiz: [],
 });
-const EMPTY: CourseIn = {
-  title: "", description: "", category: "Pedagogik", units: [...UNITS], thumbnail: "", passing_grade: 75, max_attempts: 3,
+const emptyCourse = (units: string[]): CourseIn => ({
+  title: "", description: "", category: "Pedagogik", units, thumbnail: "", passing_grade: 75, max_attempts: 3,
   final_duration_minutes: 20, deadline: null, is_active: true, modules: [newModule(1)], final_questions: [],
-};
+});
 
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return <label className={cn("block text-sm font-semibold", className)}>{label}<div className="mt-1.5 font-normal">{children}</div></label>;
@@ -232,6 +232,7 @@ function ModuleEditor({ m, idx, total, onChange, onRemove, onMove }: {
 
 function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }) {
   const [c, setC] = useState<CourseIn>(initial);
+  const unitCodes = useUnitCodes();
   const thumbRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -326,7 +327,7 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
             <div>
               <p className="text-sm font-semibold">Unit sasaran</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                {UNITS.map((u) => {
+                {unitCodes.map((u) => {
                   const on = c.units.includes(u);
                   return (
                     <button key={u} type="button" onClick={() => set("units", on ? c.units.filter((x) => x !== u) : [...c.units, u])} data-testid={`builder-unit-${u.toLowerCase()}`}
@@ -389,14 +390,15 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
 
 export default function CourseBuilder() {
   const { courseId } = useParams();
+  const unitCodes = useUnitCodes();
   const isNew = !courseId || courseId === "new";
   const { data, isLoading } = useQuery({
     queryKey: ["admin-course", courseId],
     queryFn: () => apiGet<Course>(`/admin/courses/${courseId}`),
     enabled: !isNew,
   });
-  if (isNew) return <Builder initial={EMPTY} />;
+  if (isNew) return <Builder initial={emptyCourse(unitCodes)} />;
   if (isLoading || !data) return <Skeleton className="h-96" />;
-  const { id, created_at: _created, ...rest } = data;
+  const { id, created_at: _created, created_by: _cb, created_by_name: _cbn, ...rest } = data;
   return <Builder key={id} initial={rest} courseId={id} />;
 }

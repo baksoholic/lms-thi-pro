@@ -255,7 +255,7 @@ function AdminDashboard({ viewer = false }: { viewer?: boolean }) {
 
 export default function Dashboard() {
   const me = useMe();
-  return me.role === "viewer" || me.role === "admin" || me.role === "superadmin"
+  return me.role === "fasilitator" || me.role === "viewer" || me.role === "admin" || me.role === "superadmin"
     ? <AdminDashboard viewer={me.role === "viewer"} />
     : <GuruDashboard />;
 }

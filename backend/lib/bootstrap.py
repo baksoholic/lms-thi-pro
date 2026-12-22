@@ -4,13 +4,31 @@ import os
 
 from lib.auth import hash_password
 from lib.db import db
-from models.schemas import new_id, now_utc
+from models.schemas import DEFAULT_UNITS, new_id, now_utc
 
 logger = logging.getLogger(__name__)
 
 
+async def ensure_default_units() -> None:
+    if await db.units.count_documents({}) > 0:
+        return
+    for idx, code in enumerate(DEFAULT_UNITS, start=1):
+        await db.units.insert_one({
+            "id": new_id(),
+            "code": code,
+            "name": code,
+            "is_active": True,
+            "order": idx,
+            "created_at": now_utc(),
+        })
+    logger.info("Seeded default units: %s", ", ".join(DEFAULT_UNITS))
+
+
 async def run_migrations_and_bootstrap() -> None:
-    """Ensure the configured Super Admin account exists with a valid bcrypt password hash."""
+    """Ensure default master units, role migrations, and the configured Super Admin account exist."""
+    await ensure_default_units()
+    await db.users.update_many({"role": "trainer"}, {"$set": {"role": "fasilitator"}})
+    await db.hrms_directory.update_many({"role": "trainer"}, {"$set": {"role": "fasilitator"}})
     email = (os.environ.get("SUPERADMIN_EMAIL") or "").strip().lower()
     password = os.environ.get("SUPERADMIN_PASSWORD") or ""
     full_name = (os.environ.get("SUPERADMIN_NAME") or "Super Admin LMS THI").strip()
