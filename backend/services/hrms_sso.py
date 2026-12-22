@@ -75,17 +75,29 @@ def verify_id_token(token: str) -> dict:
 
 
 async def provision_user(claims: dict) -> dict:
-    """Just-in-time provisioning: create on first login, sync unit/jabatan/role on later logins."""
-    fields = {k: claims[k] for k in ("full_name", "email", "unit", "position", "role")}
-    fields["email"] = str(fields["email"]).strip().lower()
-    fields["is_active"] = bool(claims.get("is_active", False))
+    """Just-in-time provisioning: create on first login; on later logins sync profile without overwriting LMS role."""
+    profile_fields = {k: claims[k] for k in ("full_name", "email", "unit", "position")}
+    profile_fields["email"] = str(profile_fields["email"]).strip().lower()
+    profile_fields["is_active"] = bool(claims.get("is_active", False))
     existing = await db.users.find_one({"employee_id": claims["employee_id"]})
+    if not existing:
+        existing = await db.users.find_one({"email": profile_fields["email"]})
     if existing:
-        await db.users.update_one({"id": existing["id"]}, {"$set": {**fields, "updated_at": now_utc()}})
+        await db.users.update_one(
+            {"id": existing["id"]},
+            {"$set": {**profile_fields, "employee_id": claims["employee_id"], "updated_at": now_utc()}},
+        )
         user_id = existing["id"]
     else:
         user_id = secrets.token_hex(16)
-        await db.users.insert_one({"id": user_id, "employee_id": claims["employee_id"], **fields,
-                                   "created_at": now_utc(), "updated_at": now_utc(), "last_login_at": None})
+        await db.users.insert_one({
+            "id": user_id,
+            "employee_id": claims["employee_id"],
+            **profile_fields,
+            "role": claims["role"],
+            "created_at": now_utc(),
+            "updated_at": now_utc(),
+            "last_login_at": None,
+        })
     await db.hrms_directory.update_one({"employee_id": claims["employee_id"]}, {"$set": {"provisioned": True}})
     return await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
