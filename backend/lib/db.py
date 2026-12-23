@@ -45,6 +45,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "offline_trainings": [IndexModel([("id", ASCENDING)], name="id", unique=True),
                           IndexModel([("created_at", DESCENDING)], name="created_at")],
     "activities": [IndexModel([("user_id", ASCENDING), ("at", DESCENDING)], name="user_at")],
+    "user_presence": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
+                      IndexModel([("last_seen_at", ASCENDING)], name="ttl", expireAfterSeconds=180)],
 }
 
 

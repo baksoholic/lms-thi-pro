@@ -544,3 +544,25 @@ class AdminDashboard(BaseModel):
     teachers: list[TeacherRow]
     pending: list[Submission]
     activities: list[Activity]
+
+
+# ---------- presence ----------
+class PresenceHeartbeatIn(BaseModel):
+    page_path: str = ""
+    page_label: str = ""
+
+
+class OnlineUserOut(BaseModel):
+    user_id: str
+    full_name: str
+    role: Role
+    unit: str = ""
+    position: str = ""
+    page_path: str = ""
+    page_label: str = ""
+    last_seen_at: datetime
+
+
+class OnlineUsersOut(BaseModel):
+    total: int
+    users: list[OnlineUserOut]

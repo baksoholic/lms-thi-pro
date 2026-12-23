@@ -50,7 +50,9 @@ async def create_session(response: Response, user_id: str) -> None:
 async def destroy_session(request: Request, response: Response) -> None:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
-        await db.sessions.delete_one({"token_hash": _hash(token)})
+        session = await db.sessions.find_one_and_delete({"token_hash": _hash(token)})
+        if session and session.get("user_id"):
+            await db.user_presence.delete_one({"user_id": session["user_id"]})
     response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
 
 

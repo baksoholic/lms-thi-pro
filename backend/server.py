@@ -13,7 +13,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 from lib.bootstrap import run_migrations_and_bootstrap  # noqa: E402
 from lib.db import client, ensure_indexes  # noqa: E402
-from routers import admin, auth, dashboard, learning, offline, settings, superadmin  # noqa: E402
+from routers import admin, auth, dashboard, learning, offline, presence, settings, superadmin  # noqa: E402
 from services.integration_config import load_integration_config  # noqa: E402
 
 
@@ -50,6 +50,7 @@ api_router.include_router(admin.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(settings.router)
 api_router.include_router(offline.router)
+api_router.include_router(presence.router)
 api_router.include_router(superadmin.router)
 
 app.add_middleware(

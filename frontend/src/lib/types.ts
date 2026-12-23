@@ -352,3 +352,19 @@ export interface AdminDashboard {
   pending: Submission[];
   activities: Activity[];
 }
+
+export interface OnlineUser {
+  user_id: string;
+  full_name: string;
+  role: Role;
+  unit: string;
+  position: string;
+  page_path: string;
+  page_label: string;
+  last_seen_at: string;
+}
+
+export interface OnlineUsersResponse {
+  total: number;
+  users: OnlineUser[];
+}

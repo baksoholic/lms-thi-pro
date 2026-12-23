@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
+import { OnlineUsersBar } from "@/components/layout/OnlineUsersBar";
 import { useMeQuery } from "@/hooks/useMe";
 import { ApiError } from "@/lib/api";
 import { endSession } from "@/lib/session";
@@ -180,6 +181,7 @@ export default function AppShell() {
             <p className="truncate text-xs text-muted-foreground">YPI Tunas Harapan Ilahi · TKIT · SDIT · SMPIT · SMAIT</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {user && <OnlineUsersBar currentUser={user} />}
             <ThemeToggle />
             {user && (
               <div className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-[#005929] to-[#107c41] text-xs font-bold text-white" title={user.full_name} data-testid="topbar-avatar">
