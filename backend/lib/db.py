@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 INDEXES: dict[str, list[IndexModel]] = {
     "users": [IndexModel([("id", ASCENDING)], name="id", unique=True),
               IndexModel([("employee_id", ASCENDING)], name="employee_id", unique=True),
+              IndexModel([("email", ASCENDING)], name="email", unique=True),
               IndexModel([("role", ASCENDING), ("unit", ASCENDING)], name="role_unit")],
     "hrms_directory": [IndexModel([("employee_id", ASCENDING)], name="employee_id", unique=True)],
     "sessions": [IndexModel([("token_hash", ASCENDING)], name="token_hash", unique=True),

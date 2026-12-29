@@ -5,7 +5,6 @@ import { Timer, AlertTriangle, Trophy, RotateCcw, ArrowLeft, Loader2, ShieldChec
 import { toast } from "sonner";
 import { GlassCard, Skeleton, btnGold, btnGhost, btnPrimary, EmptyState } from "@/components/common";
 import { CertificateCard } from "@/components/certificates/CertificateCard";
-import { TypingOnlyTextarea } from "@/components/courses/TypingOnlyTextarea";
 import { apiGet, apiPost } from "@/lib/api";
 import { errMsg } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -147,37 +146,22 @@ export default function FinalExam() {
       <ol className="space-y-4">
         {attempt.questions.map((q, i) => (
           <GlassCard key={q.id} className="p-5" data-testid={`final-question-${i}`}>
-            <p
-              className={cn("font-semibold", q.type === "essay" && "select-none")}
-              onCopy={q.type === "essay" ? (e) => e.preventDefault() : undefined}
-            >
+            <p className="font-semibold">
               <span className="mr-2 text-gold">{i + 1}.</span>{q.prompt}
             </p>
-            {q.type === "essay" ? (
-              <div className="mt-3">
-                <TypingOnlyTextarea
-                  rows={5}
-                  value={answers[q.id] ?? ""}
-                  onChange={(val) => setAnswers((a) => ({ ...a, [q.id]: val }))}
-                  placeholder="Tulis jawaban esai Anda dengan mengetik langsung…"
-                  data-testid={`final-q${i}-essay`}
-                />
-              </div>
-            ) : (
-              <div className="mt-3 grid gap-2">
-                {q.options.map((opt, oi) => {
-                  const picked = answers[q.id] === String(oi);
-                  return (
-                    <button key={oi} type="button" onClick={() => setAnswers((a) => ({ ...a, [q.id]: String(oi) }))} data-testid={`final-q${i}-option-${oi}`}
-                      className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors duration-150",
-                        picked ? "border-primary bg-brand-soft" : "border-border hover:bg-white/70 dark:hover:bg-white/10")}>
-                      <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border text-xs font-bold", picked ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{String.fromCharCode(65 + oi)}</span>
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div className="mt-3 grid gap-2">
+              {q.options.map((opt, oi) => {
+                const picked = answers[q.id] === String(oi);
+                return (
+                  <button key={oi} type="button" onClick={() => setAnswers((a) => ({ ...a, [q.id]: String(oi) }))} data-testid={`final-q${i}-option-${oi}`}
+                    className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors duration-150",
+                      picked ? "border-primary bg-brand-soft" : "border-border hover:bg-white/70 dark:hover:bg-white/10")}>
+                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border text-xs font-bold", picked ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{String.fromCharCode(65 + oi)}</span>
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
           </GlassCard>
         ))}
       </ol>

@@ -18,7 +18,7 @@ from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_u
                                          load_integration_config, public_values, save_integration_config,
                                          setting_meta)
 from services.progress import ensure_certificate, log_activity, submission_out
-from storage import APP_NAME, put_object
+from storage import APP_NAME, put_object, read_upload_limited
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 logger = logging.getLogger(__name__)
@@ -218,9 +218,13 @@ async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depend
     ext = THUMBNAIL_TYPES.get(file.content_type or "")
     if not ext:
         raise HTTPException(400, "Format gambar sampul harus PNG, JPG, WEBP, atau GIF")
-    data = await file.read()
-    if not data or len(data) > 5 * 1024 * 1024:
-        raise HTTPException(400, "Ukuran gambar sampul maksimal 5 MB")
+    data = await read_upload_limited(
+        file,
+        5 * 1024 * 1024,
+        "Gambar sampul kosong",
+        "Ukuran gambar sampul maksimal 5 MB",
+        too_large_status=400,
+    )
     filename = f"{uuid.uuid4().hex}.{ext}"
     try:
         await run_in_threadpool(put_object, f"{APP_NAME}/thumbnails/{filename}", data, file.content_type)
@@ -234,11 +238,12 @@ async def upload_module_material(file: UploadFile = File(...), _: dict = Depends
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if ext not in MATERIAL_MIMES:
         raise HTTPException(400, "Format modul harus PDF, DOCX, PPTX, XLSX, ZIP, atau gambar (PNG/JPG/WEBP)")
-    data = await file.read()
-    if not data:
-        raise HTTPException(400, "Berkas modul kosong")
-    if len(data) > MATERIAL_MAX_BYTES:
-        raise HTTPException(413, "Ukuran berkas modul maksimal 25 MB")
+    data = await read_upload_limited(
+        file,
+        MATERIAL_MAX_BYTES,
+        "Berkas modul kosong",
+        "Ukuran berkas modul maksimal 25 MB",
+    )
 
     content_type = MATERIAL_MIMES[ext]
     material_id = new_id()

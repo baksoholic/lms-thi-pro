@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
 import { OnlineUsersBar } from "@/components/layout/OnlineUsersBar";
 import { useMeQuery } from "@/hooks/useMe";
+import { useUnitCodes } from "@/hooks/useUnits";
 import { ApiError } from "@/lib/api";
 import { endSession } from "@/lib/session";
 import { initials } from "@/lib/format";
@@ -143,6 +144,7 @@ function UserBlock({ user }: { user: User }) {
 
 export default function AppShell() {
   const me = useMeQuery();
+  const unitCodes = useUnitCodes();
   const [open, setOpen] = useState(false);
 
   if (me.error instanceof ApiError && (me.error.status === 401 || me.error.status === 403)) {
@@ -178,7 +180,7 @@ export default function AppShell() {
           <div className="lg:hidden"><Brand compact /></div>
           <div className="hidden min-w-0 lg:block">
             <p className="truncate text-sm font-semibold">The THI Learning Excellence System</p>
-            <p className="truncate text-xs text-muted-foreground">YPI Tunas Harapan Ilahi · TKIT · SDIT · SMPIT · SMAIT</p>
+            <p className="truncate text-xs text-muted-foreground">YPI Tunas Harapan Ilahi · {unitCodes.join(" · ")}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {user && <OnlineUsersBar currentUser={user} />}

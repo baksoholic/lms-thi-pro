@@ -10,11 +10,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from starlette.concurrency import run_in_threadpool
 
 from lib.auth import SESSION_COOKIE, require_superadmin
-from lib.bootstrap import ensure_default_units
+from lib.bootstrap import ensure_default_units, run_migrations_and_bootstrap
 from lib.db import db, ensure_indexes
 from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, UnitIn, UnitItem, new_id, now_utc
 from services.integration_config import load_integration_config
 from services.progress import log_activity
+from storage import read_upload_limited
 
 router = APIRouter(tags=["superadmin"])
 logger = logging.getLogger(__name__)
@@ -22,6 +23,24 @@ logger = logging.getLogger(__name__)
 BACKUP_FORMAT = "lms-thi-mongo-backup"
 MAX_RESTORE_BYTES = 50 * 1024 * 1024
 UNIT_CODE_RE = re.compile(r"^[A-Z0-9_-]{2,32}$")
+EPHEMERAL_COLLECTIONS = frozenset({"sessions", "oauth_states", "mock_codes", "user_presence"})
+RESTORABLE_COLLECTIONS = frozenset({
+    "users",
+    "hrms_directory",
+    "courses",
+    "units",
+    "module_progress",
+    "submissions",
+    "quiz_attempts",
+    "final_attempts",
+    "certificates",
+    "offline_trainings",
+    "activities",
+    "settings",
+    "reminder_log",
+    "reminder_runs",
+    "cron_runs",
+})
 
 
 DEFAULT_POSITIONS = [
@@ -193,7 +212,10 @@ async def database_stats(_: dict = Depends(require_superadmin)):
 
 @router.get("/admin/database/backup")
 async def download_database_backup(admin: dict = Depends(require_superadmin)):
-    names = sorted(n for n in await db.list_collection_names() if not n.startswith("system."))
+    names = sorted(
+        n for n in await db.list_collection_names()
+        if not n.startswith("system.") and n not in EPHEMERAL_COLLECTIONS
+    )
     collections: dict[str, list] = {}
     for name in names:
         collections[name] = await db[name].find({}).to_list(None)
@@ -223,6 +245,13 @@ def _parse_backup(raw: bytes) -> dict:
     data = json_util.loads(raw.decode("utf-8"))
     if not isinstance(data, dict) or data.get("format") != BACKUP_FORMAT or not isinstance(data.get("collections"), dict):
         raise ValueError("Format berkas backup LMS THI tidak valid")
+    for name, docs in data["collections"].items():
+        if not isinstance(name, str) or name not in RESTORABLE_COLLECTIONS:
+            if name in EPHEMERAL_COLLECTIONS:
+                continue
+            raise ValueError(f"Koleksi tidak diizinkan dalam berkas backup: {name!r}")
+        if not isinstance(docs, list) or not all(isinstance(d, dict) for d in docs):
+            raise ValueError(f"Struktur dokumen pada koleksi {name!r} tidak valid")
     return data
 
 
@@ -232,11 +261,12 @@ async def restore_database_backup(
     file: UploadFile = File(...),
     admin: dict = Depends(require_superadmin),
 ):
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(400, "Berkas backup kosong")
-    if len(raw) > MAX_RESTORE_BYTES:
-        raise HTTPException(413, "Ukuran berkas backup maksimal 50 MB")
+    raw = await read_upload_limited(
+        file,
+        MAX_RESTORE_BYTES,
+        "Berkas backup kosong",
+        "Ukuran berkas backup maksimal 50 MB",
+    )
 
     try:
         data = await run_in_threadpool(_parse_backup, raw)
@@ -250,18 +280,33 @@ async def restore_database_backup(
         cur_hash = hashlib.sha256(cur_token.encode()).hexdigest()
         cur_session = await db.sessions.find_one({"token_hash": cur_hash})
 
-    collections: dict = data["collections"]
+    collections: dict = {
+        name: docs for name, docs in data["collections"].items()
+        if name in RESTORABLE_COLLECTIONS
+    }
+    if not collections:
+        raise HTTPException(400, "Tidak ada koleksi valid untuk dipulihkan dalam berkas backup")
+
+    snapshots: dict[str, list[dict]] = {}
+    for name in collections:
+        snapshots[name] = await db[name].find({}).to_list(None)
+
     restored_cols = 0
     restored_docs = 0
-
-    for name, docs in collections.items():
-        if not isinstance(name, str) or name.startswith("system.") or not isinstance(docs, list):
-            continue
-        await db[name].delete_many({})
-        if docs:
-            await db[name].insert_many(docs)
-            restored_docs += len(docs)
-        restored_cols += 1
+    try:
+        for name, docs in collections.items():
+            await db[name].delete_many({})
+            if docs:
+                await db[name].insert_many(docs)
+                restored_docs += len(docs)
+            restored_cols += 1
+    except Exception as exc:
+        logger.error("Restore failed mid-way, rolling back collections: %s", exc)
+        for name, prev_docs in snapshots.items():
+            await db[name].delete_many({})
+            if prev_docs:
+                await db[name].insert_many(prev_docs)
+        raise HTTPException(400, f"Restore gagal dan data dikembalikan ke kondisi sebelumnya: {exc}")
 
     if cur_session:
         await db.sessions.update_one(
@@ -270,6 +315,7 @@ async def restore_database_backup(
             upsert=True,
         )
 
+    await run_migrations_and_bootstrap()
     await ensure_indexes()
     await load_integration_config()
     await log_activity(

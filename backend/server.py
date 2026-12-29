@@ -53,10 +53,17 @@ api_router.include_router(offline.router)
 api_router.include_router(presence.router)
 api_router.include_router(superadmin.router)
 
+def _cors_origins() -> list[str]:
+    raw = os.environ.get("CORS_ORIGINS") or os.environ.get("PUBLIC_BASE_URL") or "http://localhost:3000"
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+    return origins or ["http://localhost:3000"]
+
+
+_origins = _cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_credentials="*" not in _origins,
+    allow_origins=_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -13,13 +13,14 @@ LMS memakai alur **OAuth 2.0 Authorization Code** dengan `state` anti-CSRF (cook
 | `HRMS_CLIENT_SECRET` | client secret aplikasi LMS |
 | `HRMS_JWT_SECRET` | kunci HS256 untuk menandatangani `id_token` |
 | `HRMS_CALLBACK_URL` | `https://<domain-lms>/api/auth/hrms/callback` (daftarkan sebagai redirect URI di HRMS) |
-| `HRMS_MOCK_MODE` | `false` untuk memakai HRMS asli (default `true` = simulasi) |
+| `HRMS_TRAINING_SYNC_URL` | opsional — URL endpoint penerima riwayat pelatihan selesai (default `{HRMS_SSO_URL}/api/integrations/lms/trainings`) |
+| `HRMS_SYNC_SECRET` | Bearer / `X-LMS-Secret` untuk otorisasi sinkronisasi sertifikat ke HRMS |
 
 Kontrak dari HRMS:
 1. **Authorize**: `GET {HRMS_SSO_URL}/oauth/authorize?response_type=code&client_id=…&redirect_uri=…&scope=openid profile employee&state=…` → redirect ke `HRMS_CALLBACK_URL?code=…&state=…`.
 2. **Token**: `POST {HRMS_SSO_URL}/oauth/token` → JSON `{"id_token": "<JWT>"}`.
 3. **id_token** (JWT HS256, `iss = hrms.thi.web.id`, `aud = HRMS_CLIENT_ID`, `exp` wajib) berisi klaim:
-   `employee_id`, `full_name`, `email`, `unit` (`TKIT`/`SDIT`/`SMPIT`/`SMAIT`), `position`, `role` (`guru`/`superadmin`/`admin`), `is_active` (boolean). Klaim `admin` otomatis dipetakan ke `superadmin`.
+   `employee_id`, `full_name`, `email`, `unit` (kode unit sesuai Master Unit, mis. `TKIT`/`SDIT`/`SMPIT`/`SMAIT`), `position`, `role` (`guru`/`fasilitator`/`viewer`/`admin`/`superadmin`), `is_active` (boolean). Peran hanya digunakan saat registrasi awal; login berikutnya tetap mempertahankan peran yang diatur di LMS.
 
 ## 2. Google Drive (akun Google One sekolah)
 

@@ -34,6 +34,6 @@ Buka **`http://localhost:3000`**.
 
 ## Login
 - **Super Admin**: Gunakan form email & kata sandi di `/login` (dikonfigurasi lewat `SUPERADMIN_EMAIL` dan `SUPERADMIN_PASSWORD` di `backend/.env`).
-- **Guru / Simulasi HRMS**: Klik **Masuk dengan Akun HRMS THI** untuk memilih akun contoh di `/mock-hrms`.
+- **Pegawai / Guru (HRMS SSO)**: Klik **Masuk dengan Akun HRMS THI** setelah kredensial SSO diisi di `backend/.env` atau menu **Integrasi** (`/admin/integrations`), atau gunakan akun demo hasil `seed.py` dengan menyetel kata sandi pengguna dari akun Super Admin / halaman Keamanan Akun.
 
 Untuk deploy produksi di Ubuntu Server dengan Docker & Cloudflare Tunnel, lihat [docs/DEPLOY_UBUNTU_DOCKER.md](docs/DEPLOY_UBUNTU_DOCKER.md).

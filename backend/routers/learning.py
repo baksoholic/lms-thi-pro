@@ -15,7 +15,7 @@ from services.ai_feedback import grade_essays
 from services.drive import download_from_drive, drive_configured, upload_to_drive
 from services.progress import (aware, course_matches_user, ensure_certificate, load_state, log_activity,
                                requirements, submission_out, summary)
-from storage import APP_NAME, get_object, put_object
+from storage import APP_NAME, get_object, put_object, read_upload_limited
 
 router = APIRouter(tags=["learning"])
 logger = logging.getLogger(__name__)
@@ -178,11 +178,7 @@ async def submit_assignment(course_id: str, module_id: str, file: UploadFile = F
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if ext not in MIME_TYPES:
         raise HTTPException(400, "Format berkas harus PDF, DOCX, PPTX, atau gambar (PNG/JPG/WEBP)")
-    data = await file.read()
-    if not data:
-        raise HTTPException(400, "Berkas kosong")
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, "Ukuran berkas maksimal 15 MB")
+    data = await read_upload_limited(file, MAX_BYTES, "Berkas kosong", "Ukuran berkas maksimal 15 MB")
     content_type = MIME_TYPES[ext]
     drive_name = f"{user['employee_id']}_{user['full_name']}_{mod['title']}.{ext}"
     meta = None
@@ -236,14 +232,22 @@ async def submission_file(submission_id: str, user: dict = Depends(current_user)
                 raise HTTPException(404, "Berkas tidak ditemukan")
         else:
             raise HTTPException(404, "Berkas tidak ditemukan")
-    if not doc.get("storage_path"):
-        raise HTTPException(404, "Berkas tersimpan di Google Drive, buka melalui tautan Drive")
-    try:
-        data, _ = await run_in_threadpool(get_object, doc["storage_path"])
-    except Exception:
-        raise HTTPException(503, "Berkas belum dapat diunduh, coba lagi")
-    name = doc["file"]["filename"].replace('"', "")
-    return Response(content=data, media_type=doc["file"]["content_type"],
+    file_meta = doc.get("file") or {}
+    if file_meta.get("storage") == "google_drive" and file_meta.get("drive_file_id"):
+        try:
+            data, ctype = await download_from_drive(file_meta["drive_file_id"])
+        except Exception as exc:
+            logger.error("Drive submission download failed: %s", exc)
+            raise HTTPException(503, "Berkas dari Google Drive belum dapat diunduh, coba lagi")
+    elif doc.get("storage_path"):
+        try:
+            data, ctype = await run_in_threadpool(get_object, doc["storage_path"])
+        except Exception:
+            raise HTTPException(503, "Berkas belum dapat diunduh, coba lagi")
+    else:
+        raise HTTPException(404, "Berkas tugas tidak tersedia")
+    name = (file_meta.get("filename") or "tugas").replace('"', "")
+    return Response(content=data, media_type=file_meta.get("content_type") or ctype,
                     headers={"Content-Disposition": f'inline; filename="{name}"'})
 
 

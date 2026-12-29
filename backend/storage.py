@@ -1,9 +1,12 @@
-"""Local filesystem object storage adapter for LMS THI."""
+"""Local filesystem object storage adapter and bounded upload reader for LMS THI."""
 import mimetypes
 import os
 from pathlib import Path
 
+from fastapi import HTTPException, UploadFile
+
 APP_NAME = "lms-thi"
+_UPLOAD_CHUNK_BYTES = 64 * 1024
 
 LOCAL_DIR = Path(
     (os.environ.get("LOCAL_STORAGE_DIR") or "").strip()
@@ -37,3 +40,21 @@ def get_object(path: str) -> tuple[bytes, str]:
     else:
         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
     return target.read_bytes(), ctype
+
+
+async def read_upload_limited(file: UploadFile, max_bytes: int, empty_msg: str, too_large_msg: str,
+                              too_large_status: int = 413) -> bytes:
+    """Read an UploadFile in chunks and abort immediately if it exceeds max_bytes."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(_UPLOAD_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(too_large_status, too_large_msg)
+        chunks.append(chunk)
+    if total == 0:
+        raise HTTPException(400, empty_msg)
+    return b"".join(chunks)

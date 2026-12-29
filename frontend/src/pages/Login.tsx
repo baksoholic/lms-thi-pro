@@ -107,7 +107,18 @@ export default function Login() {
             <a
               href="/api/auth/hrms/login"
               data-testid="hrms-sso-login-button"
-              className="group mt-7 flex h-14 items-center justify-between rounded-2xl bg-gradient-to-r from-[#005929] to-[#107c41] px-5 text-white shadow-[0_10px_30px_rgba(0,89,41,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              aria-disabled={config.data ? !config.data.hrms_ready : undefined}
+              onClick={(e) => {
+                if (config.data && !config.data.hrms_ready) {
+                  e.preventDefault();
+                }
+              }}
+              className={cn(
+                "group mt-7 flex h-14 items-center justify-between rounded-2xl bg-gradient-to-r from-[#005929] to-[#107c41] px-5 text-white shadow-[0_10px_30px_rgba(0,89,41,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                config.data && !config.data.hrms_ready
+                  ? "cursor-not-allowed opacity-60"
+                  : "hover:-translate-y-0.5 active:scale-[0.98]",
+              )}
             >
               <span className="flex items-center gap-3 font-semibold">
                 <ShieldCheck className="size-5 text-amber-300" /> Masuk dengan Akun HRMS THI
@@ -115,7 +126,15 @@ export default function Login() {
               <ArrowRight className="size-5 transition-transform duration-150 group-hover:translate-x-1" />
             </a>
             <p className="mt-2 text-xs text-muted-foreground">
-              SSO aman melalui <span className="font-mono">{config.data?.hrms_url.replace("https://", "") || "hrms.thi.web.id"}</span>
+              {config.data && !config.data.hrms_ready ? (
+                <span className="text-amber-700 dark:text-amber-300">
+                  SSO HRMS belum dikonfigurasi. Gunakan login email &amp; kata sandi di bawah atau hubungi Super Admin.
+                </span>
+              ) : (
+                <>
+                  SSO aman melalui <span className="font-mono">{config.data?.hrms_url.replace("https://", "") || "hrms.thi.web.id"}</span>
+                </>
+              )}
             </p>
 
             {config.data?.google_login_enabled && (

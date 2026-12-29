@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import timezone
 from typing import Optional
 
+from pymongo.errors import DuplicateKeyError
+
 from lib.db import db
 from models.schemas import new_id, now_utc
 from services.hrms_sync import sync_certificate_to_hrms
@@ -111,7 +113,10 @@ async def ensure_certificate(user: dict, course: dict) -> Optional[dict]:
             "user_id": user["id"], "user_name": user["full_name"], "employee_id": user["employee_id"],
             "unit": user["unit"], "course_id": course["id"], "course_title": course["title"],
             "score": best_final(course, st) or 0, "issued_at": now_utc()}
-    await db.certificates.insert_one(cert.copy())
+    try:
+        await db.certificates.insert_one(cert.copy())
+    except DuplicateKeyError:
+        return await db.certificates.find_one({"user_id": user["id"], "course_id": course["id"]}, {"_id": 0})
     await log_activity(user["id"], "certificate", f"Lulus kursus \"{course['title']}\" — sertifikat {cert['serial']} terbit")
     await sync_certificate_to_hrms(cert)
     return await db.certificates.find_one({"serial": cert["serial"]}, {"_id": 0}) or cert

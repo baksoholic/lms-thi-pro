@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Database, Download, Loader2, RefreshCw, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { GlassCard, PageHeader, Skeleton, btnGhost, btnPrimary } from "@/components/common";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiGet, apiUpload } from "@/lib/api";
 import { errMsg } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ export default function DatabaseBackup() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [lastRestore, setLastRestore] = useState<DatabaseRestoreOut | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
@@ -37,10 +39,13 @@ export default function DatabaseBackup() {
 
   const handleRestore = () => {
     if (!selectedFile) return;
-    const ok = window.confirm(
-      `PERINGATAN: Restore akan menimpa data database saat ini dengan isi berkas "${selectedFile.name}". Lanjutkan?`,
-    );
-    if (ok) restore.mutate(selectedFile);
+    setConfirmOpen(true);
+  };
+
+  const confirmRestore = () => {
+    if (!selectedFile) return;
+    setConfirmOpen(false);
+    restore.mutate(selectedFile);
   };
 
   return (
@@ -174,6 +179,26 @@ export default function DatabaseBackup() {
           )}
         </GlassCard>
       </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent data-testid="db-restore-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Restore Database</DialogTitle>
+            <DialogDescription>
+              Proses ini akan mengganti koleksi data saat ini dengan isi berkas{" "}
+              <span className="font-mono font-semibold text-foreground">{selectedFile?.name}</span>. Sesi login Anda tetap dipertahankan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" onClick={() => setConfirmOpen(false)} className={btnGhost}>
+              Batal
+            </button>
+            <button type="button" onClick={confirmRestore} className={btnPrimary} data-testid="db-restore-confirm-btn">
+              Ya, Jalankan Restore
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
