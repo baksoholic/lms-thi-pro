@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
+from lib.bootstrap import ensure_unit_exists
 from lib.db import db
 from models.schemas import now_utc
 from services.integration_config import get_setting
@@ -78,7 +79,9 @@ async def provision_user(claims: dict) -> dict:
     """Just-in-time provisioning: create on first login; on later logins sync profile without overwriting LMS role."""
     profile_fields = {k: claims[k] for k in ("full_name", "email", "unit", "position")}
     profile_fields["email"] = str(profile_fields["email"]).strip().lower()
+    profile_fields["unit"] = str(profile_fields["unit"]).strip().upper()
     profile_fields["is_active"] = bool(claims.get("is_active", False))
+    await ensure_unit_exists(profile_fields["unit"], source="hrms")
     existing = await db.users.find_one({"employee_id": claims["employee_id"]})
     if not existing:
         existing = await db.users.find_one({"email": profile_fields["email"]})

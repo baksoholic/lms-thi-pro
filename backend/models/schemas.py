@@ -243,6 +243,8 @@ class UnitIn(BaseModel):
 
 class UnitItem(UnitIn):
     id: str
+    user_count: int = 0
+    source: str = "hrms"
 
 
 class CollectionStat(BaseModel):

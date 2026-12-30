@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from emailer import EMAIL_REPLY_TO, SMTP_DEFAULTS, email_mode, reply_to_email
 from lib.auth import hash_password, require_admin, require_course_manager, require_superadmin, serialize_user
+from lib.bootstrap import ensure_unit_exists
 from lib.db import db
 from models.schemas import (Course, CourseIn, DriveCheck, HrmsSyncOut, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
                             Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, UserUpdateIn, new_id, now_utc)
@@ -239,6 +240,7 @@ async def update_user_profile(user_id: str, body: UserUpdateIn, admin: dict = De
         "updated_at": now_utc(),
     }
     await db.users.update_one({"id": user_id}, {"$set": upd})
+    await ensure_unit_exists(unit, source="lms")
     await db.user_presence.update_one(
         {"user_id": user_id},
         {"$set": {"full_name": full_name, "unit": unit, "position": position}},
@@ -311,6 +313,7 @@ async def sync_users_from_hrms(admin: dict = Depends(require_superadmin)):
         is_active = bool(item.get("is_active", True))
         incoming_role = str(item.get("role") or "guru").strip().lower()
         role = incoming_role if incoming_role in valid_roles else "guru"
+        await ensure_unit_exists(unit, source="hrms")
 
         existing = await db.users.find_one({"employee_id": emp_id}) or await db.users.find_one({"email": email})
         if existing:

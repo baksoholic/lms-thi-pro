@@ -24,6 +24,31 @@ async def ensure_default_units() -> None:
     logger.info("Seeded default units: %s", ", ".join(DEFAULT_UNITS))
 
 
+async def ensure_unit_exists(code: str, name: str | None = None, source: str = "hrms") -> None:
+    """Ensure a unit code (e.g. from HRMS) exists in db.units."""
+    clean_code = (code or "").strip().upper()
+    if not clean_code:
+        return
+    existing = await db.units.find_one({"code": clean_code})
+    if existing:
+        if source == "hrms" and (not existing.get("is_active", True) or (name and name.strip() and existing.get("name") == clean_code)):
+            await db.units.update_one(
+                {"code": clean_code},
+                {"$set": {"is_active": True, "name": (name or existing.get("name") or clean_code).strip(), "updated_at": now_utc()}},
+            )
+        return
+    count = await db.units.count_documents({})
+    await db.units.insert_one({
+        "id": new_id(),
+        "code": clean_code,
+        "name": (name or clean_code).strip(),
+        "is_active": True,
+        "order": count + 1,
+        "source": source,
+        "created_at": now_utc(),
+    })
+
+
 async def run_migrations_and_bootstrap() -> None:
     """Ensure default master units, role migrations, and the configured Super Admin account exist."""
     await ensure_default_units()

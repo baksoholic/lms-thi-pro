@@ -10,10 +10,11 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from starlette.concurrency import run_in_threadpool
 
 from lib.auth import SESSION_COOKIE, current_user, require_superadmin
-from lib.bootstrap import ensure_default_units, run_migrations_and_bootstrap
+from lib.bootstrap import ensure_default_units, ensure_unit_exists, run_migrations_and_bootstrap
 from lib.db import db, ensure_indexes
-from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, UnitIn, UnitItem, new_id, now_utc
-from services.integration_config import load_integration_config
+from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, UnitItem, now_utc
+from routers.admin import sync_users_from_hrms
+from services.integration_config import get_setting, load_integration_config
 from services.progress import log_activity
 from storage import read_upload_limited
 
@@ -74,75 +75,37 @@ async def list_active_units(_: dict = Depends(current_user)):
 @router.get("/admin/units", response_model=list[UnitItem])
 async def list_all_units(_: dict = Depends(require_superadmin)):
     await ensure_default_units()
-    return await db.units.find({}, {"_id": 0}).sort([("order", 1), ("code", 1)]).to_list(200)
-
-
-@router.post("/admin/units", response_model=UnitItem, status_code=201)
-async def create_unit(body: UnitIn, admin: dict = Depends(require_superadmin)):
-    await ensure_default_units()
-    code = body.code.strip().upper()
-    if not UNIT_CODE_RE.match(code):
-        raise HTTPException(422, "Kode unit harus 2–32 karakter (huruf kapital, angka, - atau _)")
-    if await db.units.find_one({"code": code}):
-        raise HTTPException(409, f"Kode unit {code} sudah terdaftar")
-    doc = {
-        "id": new_id(),
-        "code": code,
-        "name": body.name.strip(),
-        "is_active": body.is_active,
-        "order": body.order,
-        "created_at": now_utc(),
+    for u_code in await db.users.distinct("unit"):
+        if u_code:
+            await ensure_unit_exists(str(u_code), source="users")
+    units = await db.units.find({}, {"_id": 0}).sort([("order", 1), ("code", 1)]).to_list(200)
+    counts = {
+        doc["_id"]: doc["count"]
+        async for doc in db.users.aggregate([{"$group": {"_id": "$unit", "count": {"$sum": 1}}}])
+        if doc.get("_id")
     }
-    await db.units.insert_one(doc.copy())
-    await log_activity(admin["id"], "module", f"Menambahkan master unit {code} ({doc['name']})")
-    return UnitItem(**doc)
+    return [{**u, "user_count": counts.get(u["code"], 0), "source": u.get("source", "hrms")} for u in units]
 
 
-@router.put("/admin/units/{unit_id}", response_model=UnitItem)
-async def update_unit(unit_id: str, body: UnitIn, admin: dict = Depends(require_superadmin)):
-    existing = await db.units.find_one({"id": unit_id}, {"_id": 0})
-    if not existing:
-        raise HTTPException(404, "Unit tidak ditemukan")
-    new_code = body.code.strip().upper()
-    if not UNIT_CODE_RE.match(new_code):
-        raise HTTPException(422, "Kode unit harus 2–32 karakter (huruf kapital, angka, - atau _)")
-    old_code = existing["code"]
-    if new_code != old_code and await db.units.find_one({"code": new_code, "id": {"$ne": unit_id}}):
-        raise HTTPException(409, f"Kode unit {new_code} sudah digunakan")
+@router.post("/admin/units/sync-hrms")
+async def sync_units_from_hrms(admin: dict = Depends(require_superadmin)):
+    await load_integration_config()
+    has_hrms = bool((get_setting("HRMS_EMPLOYEES_SYNC_URL") or get_setting("HRMS_SSO_URL")) and get_setting("HRMS_SYNC_SECRET"))
+    if has_hrms:
+        res = await sync_users_from_hrms(admin)
+        units = await list_all_units(admin)
+        return {"ok": True, "mode": "hrms", "message": res["message"], "units": units}
 
-    upd = {
-        "code": new_code,
-        "name": body.name.strip(),
-        "is_active": body.is_active,
-        "order": body.order,
-        "updated_at": now_utc(),
+    for u_code in await db.users.distinct("unit"):
+        if u_code:
+            await ensure_unit_exists(str(u_code), source="users")
+    units = await list_all_units(admin)
+    return {
+        "ok": True,
+        "mode": "local",
+        "message": "Endpoint HRMS belum dikonfigurasi; unit disinkronkan dari data pengguna yang sudah ada di LMS.",
+        "units": units,
     }
-    await db.units.update_one({"id": unit_id}, {"$set": upd})
-    if new_code != old_code:
-        await db.users.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
-        await db.hrms_directory.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
-        await db.certificates.update_many({"unit": old_code}, {"$set": {"unit": new_code}})
-        await db.courses.update_many({"units": old_code}, {"$set": {"units.$[el]": new_code}}, array_filters=[{"el": old_code}])
-    await log_activity(admin["id"], "module", f"Memperbarui master unit {old_code} -> {new_code}")
-    return UnitItem(**{**existing, **upd})
-
-
-@router.delete("/admin/units/{unit_id}")
-async def delete_unit(unit_id: str, admin: dict = Depends(require_superadmin)):
-    existing = await db.units.find_one({"id": unit_id}, {"_id": 0})
-    if not existing:
-        raise HTTPException(404, "Unit tidak ditemukan")
-    code = existing["code"]
-    used_users = await db.users.count_documents({"unit": code})
-    used_courses = await db.courses.count_documents({"units": code})
-    if used_users > 0 or used_courses > 0:
-        raise HTTPException(
-            400,
-            f"Unit {code} masih digunakan oleh {used_users} pengguna dan {used_courses} kursus. Nonaktifkan saja jika tidak dipakai lagi.",
-        )
-    await db.units.delete_one({"id": unit_id})
-    await log_activity(admin["id"], "module", f"Menghapus master unit {code}")
-    return {"ok": True}
 
 
 @router.get("/admin/logs", response_model=ActivityLogsPage)

@@ -13,6 +13,8 @@ export interface UnitIn {
 }
 export interface UnitItem extends UnitIn {
   id: string;
+  user_count?: number;
+  source?: string;
 }
 
 export interface User {
