@@ -1,4 +1,6 @@
 import logging
+import time
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -10,6 +12,7 @@ from lib.auth import (
     current_user,
     destroy_session,
     hash_password,
+    revoke_other_sessions,
     serialize_user,
     verify_password,
 )
@@ -22,6 +25,27 @@ from services.progress import log_activity
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
 GOOGLE_STATE_COOKIE = "google_oauth_state"
+
+_LOGIN_WINDOW_SEC = 60.0
+_LOGIN_MAX_ATTEMPTS = 10
+_login_attempts: dict[str, list[float]] = defaultdict(list)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or ""
+    if forwarded.strip():
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_login_rate_limit(key: str) -> None:
+    now = time.monotonic()
+    recent = [t for t in _login_attempts[key] if now - t < _LOGIN_WINDOW_SEC]
+    if len(recent) >= _LOGIN_MAX_ATTEMPTS:
+        _login_attempts[key] = recent
+        raise HTTPException(429, "Terlalu banyak percobaan login. Coba lagi dalam 1 menit.")
+    recent.append(now)
+    _login_attempts[key] = recent
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -36,14 +60,18 @@ async def auth_config():
 
 
 @router.post("/login", response_model=User)
-async def password_login(body: PasswordLoginIn, response: Response):
+async def password_login(body: PasswordLoginIn, request: Request, response: Response):
     """Email + password sign-in (Super Admin & password-enabled accounts)."""
     email = body.email.strip().lower()
+    ip = _client_ip(request)
+    _check_login_rate_limit(f"ip:{ip}")
+    _check_login_rate_limit(f"email:{email}")
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(body.password, user.get("password_hash")):
         raise HTTPException(401, "Email atau kata sandi salah")
     if not user.get("is_active", False):
         raise HTTPException(403, "Akun ini berstatus tidak aktif")
+    _login_attempts.pop(f"email:{email}", None)
     await db.users.update_one({"id": user["id"]}, {"$set": {"last_login_at": now_utc()}})
     await create_session(response, user["id"])
     await log_activity(user["id"], "auth", "Login menggunakan email & kata sandi")
@@ -51,7 +79,7 @@ async def password_login(body: PasswordLoginIn, response: Response):
 
 
 @router.post("/change-password")
-async def change_password(body: ChangePasswordIn, user: dict = Depends(current_user)):
+async def change_password(body: ChangePasswordIn, request: Request, user: dict = Depends(current_user)):
     """Set or update the signed-in user's password."""
     doc = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     if not doc:
@@ -63,6 +91,7 @@ async def change_password(body: ChangePasswordIn, user: dict = Depends(current_u
         {"id": user["id"]},
         {"$set": {"password_hash": hash_password(body.new_password), "updated_at": now_utc()}},
     )
+    await revoke_other_sessions(request, user["id"])
     await log_activity(user["id"], "security", "Memperbarui kata sandi akun")
     return {"ok": True, "message": "Kata sandi berhasil diperbarui"}
 

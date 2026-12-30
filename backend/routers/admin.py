@@ -18,7 +18,7 @@ from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_u
                                          load_integration_config, public_values, save_integration_config,
                                          setting_meta)
 from services.progress import ensure_certificate, log_activity, submission_out
-from storage import APP_NAME, put_object, read_upload_limited
+from storage import APP_NAME, put_object, read_upload_limited, validate_magic_bytes
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 logger = logging.getLogger(__name__)
@@ -225,6 +225,8 @@ async def upload_course_thumbnail(file: UploadFile = File(...), _: dict = Depend
         "Ukuran gambar sampul maksimal 5 MB",
         too_large_status=400,
     )
+    if not validate_magic_bytes(data, ext):
+        raise HTTPException(400, "Isi gambar sampul tidak sesuai dengan format PNG, JPG, WEBP, atau GIF")
     filename = f"{uuid.uuid4().hex}.{ext}"
     try:
         await run_in_threadpool(put_object, f"{APP_NAME}/thumbnails/{filename}", data, file.content_type)
@@ -244,6 +246,8 @@ async def upload_module_material(file: UploadFile = File(...), _: dict = Depends
         "Berkas modul kosong",
         "Ukuran berkas modul maksimal 25 MB",
     )
+    if not validate_magic_bytes(data, ext):
+        raise HTTPException(400, "Isi berkas modul tidak sesuai dengan format yang dipilih")
 
     content_type = MATERIAL_MIMES[ext]
     material_id = new_id()

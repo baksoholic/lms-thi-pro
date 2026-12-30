@@ -15,7 +15,7 @@ from services.ai_feedback import grade_essays
 from services.drive import download_from_drive, drive_configured, upload_to_drive
 from services.progress import (aware, course_matches_user, ensure_certificate, load_state, log_activity,
                                requirements, submission_out, summary)
-from storage import APP_NAME, get_object, put_object, read_upload_limited
+from storage import APP_NAME, get_object, put_object, read_upload_limited, sanitize_download_filename, validate_magic_bytes
 
 router = APIRouter(tags=["learning"])
 logger = logging.getLogger(__name__)
@@ -112,7 +112,10 @@ async def course_thumbnail(filename: str):
         data, ctype = await run_in_threadpool(get_object, f"{APP_NAME}/thumbnails/{filename}")
     except FileNotFoundError:
         raise HTTPException(404, "Gambar tidak ditemukan")
-    return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
+    return Response(content=data, media_type=ctype, headers={
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/courses/{course_id}/modules/{module_id}/materials/{material_id}")
@@ -137,11 +140,14 @@ async def download_module_material(course_id: str, module_id: str, material_id: 
     else:
         raise HTTPException(404, "Berkas modul tidak tersedia")
 
-    name = (mat.get("filename") or "modul").replace('"', "")
+    name = sanitize_download_filename(mat.get("filename"), "modul")
     return Response(
         content=data,
         media_type=mat.get("content_type") or ctype,
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -179,6 +185,8 @@ async def submit_assignment(course_id: str, module_id: str, file: UploadFile = F
     if ext not in MIME_TYPES:
         raise HTTPException(400, "Format berkas harus PDF, DOCX, PPTX, atau gambar (PNG/JPG/WEBP)")
     data = await read_upload_limited(file, MAX_BYTES, "Berkas kosong", "Ukuran berkas maksimal 15 MB")
+    if not validate_magic_bytes(data, ext):
+        raise HTTPException(400, "Isi berkas tidak sesuai dengan format yang dipilih")
     content_type = MIME_TYPES[ext]
     drive_name = f"{user['employee_id']}_{user['full_name']}_{mod['title']}.{ext}"
     meta = None
@@ -246,9 +254,12 @@ async def submission_file(submission_id: str, user: dict = Depends(current_user)
             raise HTTPException(503, "Berkas belum dapat diunduh, coba lagi")
     else:
         raise HTTPException(404, "Berkas tugas tidak tersedia")
-    name = (file_meta.get("filename") or "tugas").replace('"', "")
+    name = sanitize_download_filename(file_meta.get("filename"), "tugas")
     return Response(content=data, media_type=file_meta.get("content_type") or ctype,
-                    headers={"Content-Disposition": f'inline; filename="{name}"'})
+                    headers={
+                        "Content-Disposition": f'attachment; filename="{name}"',
+                        "X-Content-Type-Options": "nosniff",
+                    })
 
 
 @router.post("/courses/{course_id}/modules/{module_id}/quiz", response_model=QuizResult)

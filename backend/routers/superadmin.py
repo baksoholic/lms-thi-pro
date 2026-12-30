@@ -9,7 +9,7 @@ from bson import json_util
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from lib.auth import SESSION_COOKIE, require_superadmin
+from lib.auth import SESSION_COOKIE, current_user, require_superadmin
 from lib.bootstrap import ensure_default_units, run_migrations_and_bootstrap
 from lib.db import db, ensure_indexes
 from models.schemas import ActivityLogsPage, DatabaseRestoreOut, DatabaseStatsOut, UnitIn, UnitItem, new_id, now_utc
@@ -54,7 +54,7 @@ DEFAULT_POSITIONS = [
 
 
 @router.get("/positions", response_model=list[str])
-async def list_positions():
+async def list_positions(_: dict = Depends(current_user)):
     """Return distinct participant positions from DB merged with common school/foundation positions."""
     raw = await db.users.distinct("position", {"is_active": True})
     seen: dict[str, str] = {}
@@ -66,7 +66,7 @@ async def list_positions():
 
 
 @router.get("/units", response_model=list[UnitItem])
-async def list_active_units():
+async def list_active_units(_: dict = Depends(current_user)):
     await ensure_default_units()
     return await db.units.find({"is_active": True}, {"_id": 0}).sort([("order", 1), ("code", 1)]).to_list(200)
 

@@ -56,6 +56,15 @@ async def destroy_session(request: Request, response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
 
 
+async def revoke_other_sessions(request: Request, user_id: str) -> None:
+    """Invalidate all other active sessions for this user (e.g. after password change)."""
+    token = request.cookies.get(SESSION_COOKIE)
+    flt: dict = {"user_id": user_id}
+    if token:
+        flt["token_hash"] = {"$ne": _hash(token)}
+    await db.sessions.delete_many(flt)
+
+
 def serialize_user(doc: dict) -> dict:
     """Strip password_hash and expose safe account-security flags."""
     out = {k: v for k, v in doc.items() if k != "password_hash"}

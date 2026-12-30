@@ -58,3 +58,28 @@ async def read_upload_limited(file: UploadFile, max_bytes: int, empty_msg: str, 
     if total == 0:
         raise HTTPException(400, empty_msg)
     return b"".join(chunks)
+
+
+def validate_magic_bytes(data: bytes, expected_ext: str) -> bool:
+    """Verify file header magic bytes match the expected extension."""
+    ext = expected_ext.lower().lstrip(".")
+    if ext == "pdf":
+        return data.startswith(b"%PDF-")
+    if ext == "png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in ("jpg", "jpeg"):
+        return data.startswith(b"\xff\xd8\xff")
+    if ext == "gif":
+        return data.startswith((b"GIF87a", b"GIF89a"))
+    if ext == "webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if ext in ("zip", "docx", "pptx", "xlsx"):
+        return data.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"))
+    return False
+
+
+def sanitize_download_filename(filename: str | None, fallback: str = "file") -> str:
+    """Strip CR/LF, quotes, path separators, and semicolons for Content-Disposition."""
+    cleaned = (filename or "").replace("\r", "").replace("\n", "").replace('"', "").replace(";", "")
+    cleaned = cleaned.replace("/", "_").replace("\\", "_").strip()
+    return cleaned or fallback

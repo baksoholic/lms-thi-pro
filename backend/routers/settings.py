@@ -12,7 +12,7 @@ from lib.db import db
 from models.schemas import CertificateSettings, CertificateSettingsIn, ReminderPreview, ReminderRunOut, now_utc
 from services.certificate_pdf import render_certificate
 from services.reminders import pending_reminders, run_reminders, target_date
-from storage import APP_NAME, get_object, put_object
+from storage import APP_NAME, get_object, put_object, read_upload_limited, sanitize_download_filename, validate_magic_bytes
 
 router = APIRouter(tags=["settings"])
 logger = logging.getLogger(__name__)
@@ -58,9 +58,15 @@ async def upload_signature(file: UploadFile = File(...), _: dict = Depends(requi
     ext = SIGNATURE_TYPES.get(file.content_type or "")
     if not ext:
         raise HTTPException(400, "Format tanda tangan harus PNG, JPG, atau WEBP")
-    data = await file.read()
-    if not data or len(data) > 3 * 1024 * 1024:
-        raise HTTPException(400, "Ukuran gambar tanda tangan maksimal 3 MB")
+    data = await read_upload_limited(
+        file,
+        3 * 1024 * 1024,
+        "Berkas tanda tangan kosong",
+        "Ukuran gambar tanda tangan maksimal 3 MB",
+        too_large_status=400,
+    )
+    if not validate_magic_bytes(data, ext):
+        raise HTTPException(400, "Isi berkas tanda tangan tidak sesuai dengan format PNG, JPG, atau WEBP")
     try:
         res = await run_in_threadpool(put_object, f"{APP_NAME}/settings/signature-{uuid.uuid4()}.{ext}", data, file.content_type)
     except Exception:
@@ -75,7 +81,10 @@ async def signature_image(_: dict = Depends(require_admin)):
     if not s.get("signature_path"):
         raise HTTPException(404, "Belum ada tanda tangan")
     data, ctype = await run_in_threadpool(get_object, s["signature_path"])
-    return Response(content=data, media_type=ctype, headers={"Cache-Control": "no-store"})
+    return Response(content=data, media_type=ctype, headers={
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/certificates/{serial}/pdf")
@@ -91,8 +100,12 @@ async def certificate_pdf(serial: str, request: Request, user: dict = Depends(cu
         except Exception:
             logger.warning("Signature image unavailable; rendering certificate without it")
     pdf = await run_in_threadpool(render_certificate, cert, s, f"{public_base(request)}/verify/{cert['serial']}", signature)
+    fname = sanitize_download_filename(f"Sertifikat-{cert['serial']}.pdf", "Sertifikat.pdf")
     return Response(content=pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="Sertifikat-{cert["serial"]}.pdf"'})
+                    headers={
+                        "Content-Disposition": f'attachment; filename="{fname}"',
+                        "X-Content-Type-Options": "nosniff",
+                    })
 
 
 @router.get("/admin/reminders/preview", response_model=ReminderPreview)
