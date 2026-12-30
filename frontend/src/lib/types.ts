@@ -74,8 +74,35 @@ export interface IntegrationStatus {
   updated_at: string | null;
 }
 export interface DriveCheck { ok: boolean; message: string; folder_link: string | null }
-export interface CertificateSettingsIn { signer_name: string; signer_title: string }
-export interface CertificateSettings extends CertificateSettingsIn { has_signature: boolean; updated_at: string | null }
+export interface CertificateSettingsIn {
+  signer_name: string;
+  signer_title: string;
+  app_name?: string;
+  app_subtitle?: string;
+  institution_name?: string;
+  cert_header_text?: string;
+  cert_title_online?: string;
+  cert_title_offline?: string;
+  cert_intro_text?: string;
+  cert_body_online?: string;
+  cert_body_offline?: string;
+  cert_signer_label?: string;
+  cert_footer_note?: string;
+}
+export interface CertificateSettings extends CertificateSettingsIn {
+  has_signature: boolean;
+  has_logo: boolean;
+  logo_url: string | null;
+  updated_at: string | null;
+}
+export interface BrandingOut {
+  app_name: string;
+  app_subtitle: string;
+  institution_name: string;
+  has_logo: boolean;
+  logo_url: string | null;
+  updated_at: string | null;
+}
 export interface ReminderRecipient { full_name: string; email: string; unit: string; items: string[] }
 export interface ReminderRun { run_id: string; due_date: string; sent: number; skipped: number; failed: number; note: string | null; at: string }
 export interface ReminderPreview { due_date: string; email_mode: "smtp" | "unconfigured"; recipients: ReminderRecipient[]; last_run: ReminderRun | null }

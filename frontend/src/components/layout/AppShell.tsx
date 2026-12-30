@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle, Skeleton } from "@/components/common";
 import { OnlineUsersBar } from "@/components/layout/OnlineUsersBar";
 import { useMeQuery } from "@/hooks/useMe";
+import { useBranding } from "@/hooks/useBranding";
 import { useUnitCodes } from "@/hooks/useUnits";
 import { ApiError } from "@/lib/api";
 import { endSession } from "@/lib/session";
@@ -53,15 +54,30 @@ const NAV_SUPERADMIN = [
 ];
 
 export function Brand({ compact = false }: { compact?: boolean }) {
+  const { data: branding } = useBranding();
+  const appName = branding?.app_name || "LMS THI";
+  const subtitle = branding?.app_subtitle || "Learning Excellence";
+  const parts = appName.split(" ");
+  const firstWord = parts[0] || "LMS";
+  const restWords = parts.slice(1).join(" ");
+
   return (
     <div className="flex items-center gap-3">
-      <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#005929] to-[#107c41] text-white shadow-lg ring-1 ring-white/30">
-        <GraduationCap className="size-5" />
-      </div>
+      {branding?.has_logo && branding.logo_url ? (
+        <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/90 p-1 shadow-lg ring-1 ring-white/40 dark:bg-white/95">
+          <img src={branding.logo_url} alt={appName} className="size-full object-contain" />
+        </div>
+      ) : (
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#005929] to-[#107c41] text-white shadow-lg ring-1 ring-white/30">
+          <GraduationCap className="size-5" />
+        </div>
+      )}
       {!compact && (
-        <div className="leading-tight">
-          <p className="text-base font-extrabold tracking-tight">LMS <span className="text-gold">THI</span></p>
-          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Learning Excellence</p>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-base font-extrabold tracking-tight">
+            {firstWord} {restWords ? <span className="text-gold">{restWords}</span> : null}
+          </p>
+          <p className="truncate text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{subtitle}</p>
         </div>
       )}
     </div>

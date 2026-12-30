@@ -142,10 +142,32 @@ class CertificateVerify(BaseModel):
 class CertificateSettingsIn(BaseModel):
     signer_name: str = Field(min_length=3, max_length=120)
     signer_title: str = Field(min_length=3, max_length=160)
+    app_name: Optional[str] = Field(default=None, max_length=60)
+    app_subtitle: Optional[str] = Field(default=None, max_length=80)
+    institution_name: Optional[str] = Field(default=None, max_length=160)
+    cert_header_text: Optional[str] = Field(default=None, max_length=200)
+    cert_title_online: Optional[str] = Field(default=None, max_length=100)
+    cert_title_offline: Optional[str] = Field(default=None, max_length=100)
+    cert_intro_text: Optional[str] = Field(default=None, max_length=100)
+    cert_body_online: Optional[str] = Field(default=None, max_length=240)
+    cert_body_offline: Optional[str] = Field(default=None, max_length=240)
+    cert_signer_label: Optional[str] = Field(default=None, max_length=80)
+    cert_footer_note: Optional[str] = Field(default=None, max_length=120)
 
 
 class CertificateSettings(CertificateSettingsIn):
     has_signature: bool
+    has_logo: bool = False
+    logo_url: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+
+class BrandingOut(BaseModel):
+    app_name: str
+    app_subtitle: str
+    institution_name: str
+    has_logo: bool
+    logo_url: Optional[str] = None
     updated_at: Optional[datetime] = None
 
 

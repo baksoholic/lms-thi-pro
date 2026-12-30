@@ -39,7 +39,13 @@ def _fit(c: canvas.Canvas, text: str, font: str, size: float, max_w: float) -> f
     return size
 
 
-def render_certificate(cert: dict, settings: dict, verify_url: str, signature: bytes | None) -> bytes:
+def render_certificate(
+    cert: dict,
+    settings: dict,
+    verify_url: str,
+    signature: bytes | None,
+    logo: bytes | None = None,
+) -> bytes:
     buf = io.BytesIO()
     w, h = landscape(A4)
     c = canvas.Canvas(buf, pagesize=(w, h))
@@ -61,24 +67,45 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
     c.roundRect(38, 38, w - 76, h - 76, 10)
 
     # header
-    c.setFillColor(EMERALD)
-    c.circle(w / 2, h - 90, 26, stroke=0, fill=1)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 15)
-    c.drawCentredString(w / 2, h - 95, "THI")
+    logo_drawn = False
+    if logo:
+        try:
+            logo_img = ImageReader(io.BytesIO(logo))
+            lw, lh = logo_img.getSize()
+            scale = min(110 / lw, 52 / lh)
+            dw, dh = lw * scale, lh * scale
+            c.drawImage(logo_img, w / 2 - dw / 2, h - 64 - dh, dw, dh, mask="auto")
+            logo_drawn = True
+        except Exception:
+            logo_drawn = False
+    if not logo_drawn:
+        c.setFillColor(EMERALD)
+        c.circle(w / 2, h - 90, 26, stroke=0, fill=1)
+        c.setFillColor(white)
+        c.setFont("Helvetica-Bold", 15)
+        c.drawCentredString(w / 2, h - 95, "THI")
+
+    header_text = (settings.get("cert_header_text") or "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM").strip()
     c.setFillColor(MUTED)
-    c.setFont("Helvetica", 10)
-    c.drawCentredString(w / 2, h - 130, "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM")
+    c.setFont("Helvetica", _fit(c, header_text, "Helvetica", 10, w - 120))
+    c.drawCentredString(w / 2, h - 130, header_text)
+
+    title_text = (
+        (settings.get("cert_title_offline") or "SERTIFIKAT PELATIHAN")
+        if is_offline
+        else (settings.get("cert_title_online") or "SERTIFIKAT KELULUSAN")
+    ).strip()
     c.setFillColor(GOLD)
-    c.setFont("Helvetica-Bold", 28)
-    c.drawCentredString(w / 2, h - 168, "SERTIFIKAT PELATIHAN" if is_offline else "SERTIFIKAT KELULUSAN")
+    c.setFont("Helvetica-Bold", _fit(c, title_text, "Helvetica-Bold", 28, w - 140))
+    c.drawCentredString(w / 2, h - 168, title_text)
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 11)
     c.drawCentredString(w / 2, h - 189, f"Nomor: {cert['serial']}")
 
     # recipient
+    intro_text = (settings.get("cert_intro_text") or "Diberikan kepada").strip()
     c.setFont("Helvetica", 12)
-    c.drawCentredString(w / 2, h - 224, "Diberikan kepada")
+    c.drawCentredString(w / 2, h - 224, intro_text)
     c.setFillColor(INK)
     size = _fit(c, cert["user_name"], "Helvetica-Bold", 29, w - 200)
     c.setFont("Helvetica-Bold", size)
@@ -91,8 +118,9 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
     c.drawCentredString(w / 2, h - 286, f"NIP {cert['employee_id']}  ·  Unit {cert['unit']}")
 
     if is_offline:
-        c.setFont("Helvetica", 12)
-        c.drawCentredString(w / 2, h - 316, "sebagai peserta yang telah mengikuti pelatihan tatap muka (offline)")
+        body_offline = (settings.get("cert_body_offline") or "sebagai peserta yang telah mengikuti pelatihan tatap muka (offline)").strip()
+        c.setFont("Helvetica", _fit(c, body_offline, "Helvetica", 12, w - 160))
+        c.drawCentredString(w / 2, h - 316, body_offline)
         c.setFillColor(EMERALD)
         size = _fit(c, cert["course_title"], "Helvetica-Bold", 19, w - 200)
         c.setFont("Helvetica-Bold", size)
@@ -110,8 +138,9 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
         c.setFont("Helvetica", d_size)
         c.drawCentredString(w / 2, h - 368, detail_line)
     else:
-        c.setFont("Helvetica", 12)
-        c.drawCentredString(w / 2, h - 318, "atas keberhasilan menyelesaikan seluruh materi, tugas, dan tes kelulusan kursus")
+        body_online = (settings.get("cert_body_online") or "atas keberhasilan menyelesaikan seluruh materi, tugas, dan tes kelulusan kursus").strip()
+        c.setFont("Helvetica", _fit(c, body_online, "Helvetica", 12, w - 160))
+        c.drawCentredString(w / 2, h - 318, body_online)
         c.setFillColor(EMERALD)
         size = _fit(c, cert["course_title"], "Helvetica-Bold", 19, w - 220)
         c.setFont("Helvetica-Bold", size)
@@ -128,7 +157,8 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
     d.add(qr)
     renderPDF.draw(d, c, 72, 66)
     c.setFont("Helvetica", 7.5)
-    c.drawString(72, 56, "Pindai untuk verifikasi keaslian")
+    footer_note = (settings.get("cert_footer_note") or "Pindai untuk verifikasi keaslian").strip()
+    c.drawString(72, 56, footer_note)
 
     # date (center)
     c.setFillColor(INK)
@@ -139,7 +169,8 @@ def render_certificate(cert: dict, settings: dict, verify_url: str, signature: b
     sx = w - 230
     c.setFont("Helvetica", 10)
     c.setFillColor(MUTED)
-    c.drawCentredString(sx, 160, "Mengetahui,")
+    signer_label = (settings.get("cert_signer_label") or "Mengetahui,").strip()
+    c.drawCentredString(sx, 160, signer_label)
     if signature:
         try:
             img = ImageReader(io.BytesIO(signature))

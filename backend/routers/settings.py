@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from emailer import email_mode
 from lib.auth import current_user, require_admin
 from lib.db import db
-from models.schemas import CertificateSettings, CertificateSettingsIn, ReminderPreview, ReminderRunOut, now_utc
+from models.schemas import BrandingOut, CertificateSettings, CertificateSettingsIn, ReminderPreview, ReminderRunOut, now_utc
 from services.certificate_pdf import render_certificate
 from services.reminders import pending_reminders, run_reminders, target_date
 from storage import APP_NAME, get_object, put_object, read_upload_limited, sanitize_download_filename, validate_magic_bytes
@@ -17,8 +17,24 @@ from storage import APP_NAME, get_object, put_object, read_upload_limited, sanit
 router = APIRouter(tags=["settings"])
 logger = logging.getLogger(__name__)
 
-DEFAULT_SETTINGS = {"signer_name": "Nama Ketua Yayasan", "signer_title": "Ketua Yayasan YPI Tunas Harapan Ilahi",
-                    "signature_path": None, "updated_at": None}
+DEFAULT_SETTINGS = {
+    "signer_name": "Nama Ketua Yayasan",
+    "signer_title": "Ketua Yayasan YPI Tunas Harapan Ilahi",
+    "signature_path": None,
+    "logo_path": None,
+    "app_name": "LMS THI",
+    "app_subtitle": "Learning Excellence",
+    "institution_name": "YPI Tunas Harapan Ilahi",
+    "cert_header_text": "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM",
+    "cert_title_online": "SERTIFIKAT KELULUSAN",
+    "cert_title_offline": "SERTIFIKAT PELATIHAN",
+    "cert_intro_text": "Diberikan kepada",
+    "cert_body_online": "atas keberhasilan menyelesaikan seluruh materi, tugas, dan tes kelulusan kursus",
+    "cert_body_offline": "sebagai peserta yang telah mengikuti pelatihan tatap muka (offline)",
+    "cert_signer_label": "Mengetahui,",
+    "cert_footer_note": "Pindai untuk verifikasi keaslian",
+    "updated_at": None,
+}
 SIGNATURE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 
 
@@ -38,8 +54,56 @@ async def get_settings() -> dict:
 
 
 def settings_out(s: dict) -> dict:
-    return {"signer_name": s["signer_name"], "signer_title": s["signer_title"],
-            "has_signature": bool(s.get("signature_path")), "updated_at": s.get("updated_at")}
+    has_logo = bool(s.get("logo_path"))
+    ts = int(s["updated_at"].timestamp()) if s.get("updated_at") else 0
+    return {
+        "signer_name": s["signer_name"],
+        "signer_title": s["signer_title"],
+        "app_name": s.get("app_name") or DEFAULT_SETTINGS["app_name"],
+        "app_subtitle": s.get("app_subtitle") or DEFAULT_SETTINGS["app_subtitle"],
+        "institution_name": s.get("institution_name") or DEFAULT_SETTINGS["institution_name"],
+        "cert_header_text": s.get("cert_header_text") or DEFAULT_SETTINGS["cert_header_text"],
+        "cert_title_online": s.get("cert_title_online") or DEFAULT_SETTINGS["cert_title_online"],
+        "cert_title_offline": s.get("cert_title_offline") or DEFAULT_SETTINGS["cert_title_offline"],
+        "cert_intro_text": s.get("cert_intro_text") or DEFAULT_SETTINGS["cert_intro_text"],
+        "cert_body_online": s.get("cert_body_online") or DEFAULT_SETTINGS["cert_body_online"],
+        "cert_body_offline": s.get("cert_body_offline") or DEFAULT_SETTINGS["cert_body_offline"],
+        "cert_signer_label": s.get("cert_signer_label") or DEFAULT_SETTINGS["cert_signer_label"],
+        "cert_footer_note": s.get("cert_footer_note") or DEFAULT_SETTINGS["cert_footer_note"],
+        "has_signature": bool(s.get("signature_path")),
+        "has_logo": has_logo,
+        "logo_url": f"/api/branding/logo?v={ts}" if has_logo else None,
+        "updated_at": s.get("updated_at"),
+    }
+
+
+@router.get("/branding", response_model=BrandingOut)
+async def public_branding():
+    s = await get_settings()
+    out = settings_out(s)
+    return {
+        "app_name": out["app_name"],
+        "app_subtitle": out["app_subtitle"],
+        "institution_name": out["institution_name"],
+        "has_logo": out["has_logo"],
+        "logo_url": out["logo_url"],
+        "updated_at": out["updated_at"],
+    }
+
+
+@router.get("/branding/logo")
+async def public_branding_logo():
+    s = await get_settings()
+    if not s.get("logo_path"):
+        raise HTTPException(404, "Belum ada logo lembaga")
+    try:
+        data, ctype = await run_in_threadpool(get_object, s["logo_path"])
+    except FileNotFoundError:
+        raise HTTPException(404, "Belum ada logo lembaga")
+    return Response(content=data, media_type=ctype, headers={
+        "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/admin/settings/certificate", response_model=CertificateSettings)
@@ -49,7 +113,36 @@ async def read_certificate_settings(_: dict = Depends(require_admin)):
 
 @router.put("/admin/settings/certificate", response_model=CertificateSettings)
 async def update_certificate_settings(body: CertificateSettingsIn, _: dict = Depends(require_admin)):
-    await db.settings.update_one({"key": "certificate"}, {"$set": {**body.model_dump(), "updated_at": now_utc()}}, upsert=True)
+    payload = {k: (v.strip() if isinstance(v, str) else v) for k, v in body.model_dump(exclude_none=True).items()}
+    await db.settings.update_one({"key": "certificate"}, {"$set": {**payload, "updated_at": now_utc()}}, upsert=True)
+    return settings_out(await get_settings())
+
+
+@router.post("/admin/settings/logo", response_model=CertificateSettings)
+async def upload_logo(file: UploadFile = File(...), _: dict = Depends(require_admin)):
+    ext = SIGNATURE_TYPES.get(file.content_type or "")
+    if not ext:
+        raise HTTPException(400, "Format logo lembaga harus PNG, JPG, atau WEBP")
+    data = await read_upload_limited(
+        file,
+        3 * 1024 * 1024,
+        "Berkas logo lembaga kosong",
+        "Ukuran logo lembaga maksimal 3 MB",
+        too_large_status=400,
+    )
+    if not validate_magic_bytes(data, ext):
+        raise HTTPException(400, "Isi berkas logo tidak sesuai dengan format PNG, JPG, atau WEBP")
+    try:
+        res = await run_in_threadpool(put_object, f"{APP_NAME}/settings/logo-{uuid.uuid4()}.{ext}", data, file.content_type)
+    except Exception:
+        raise HTTPException(503, "Penyimpanan sedang tidak tersedia, coba lagi")
+    await db.settings.update_one({"key": "certificate"}, {"$set": {"logo_path": res["path"], "updated_at": now_utc()}}, upsert=True)
+    return settings_out(await get_settings())
+
+
+@router.delete("/admin/settings/logo", response_model=CertificateSettings)
+async def delete_logo(_: dict = Depends(require_admin)):
+    await db.settings.update_one({"key": "certificate"}, {"$set": {"logo_path": None, "updated_at": now_utc()}}, upsert=True)
     return settings_out(await get_settings())
 
 
@@ -99,7 +192,13 @@ async def certificate_pdf(serial: str, request: Request, user: dict = Depends(cu
             signature, _ = await run_in_threadpool(get_object, s["signature_path"])
         except Exception:
             logger.warning("Signature image unavailable; rendering certificate without it")
-    pdf = await run_in_threadpool(render_certificate, cert, s, f"{public_base(request)}/verify/{cert['serial']}", signature)
+    logo = None
+    if s.get("logo_path"):
+        try:
+            logo, _ = await run_in_threadpool(get_object, s["logo_path"])
+        except Exception:
+            logger.warning("Institution logo unavailable; rendering certificate without it")
+    pdf = await run_in_threadpool(render_certificate, cert, s, f"{public_base(request)}/verify/{cert['serial']}", signature, logo)
     fname = sanitize_download_filename(f"Sertifikat-{cert['serial']}.pdf", "Sertifikat.pdf")
     return Response(content=pdf, media_type="application/pdf",
                     headers={
