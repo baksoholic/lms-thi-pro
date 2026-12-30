@@ -51,7 +51,7 @@ def render_certificate(
     c = canvas.Canvas(buf, pagesize=(w, h))
     is_offline = cert.get("source") == "offline"
     c.setTitle(f"Sertifikat {cert['serial']}")
-    c.setAuthor("LMS THI — YPI Tunas Harapan Ilahi")
+    c.setAuthor("THI Learning Ecosystem — YPI Tunas Harapan Ilahi")
 
     # background + double frame
     c.setFillColor(CREAM)
@@ -85,7 +85,7 @@ def render_certificate(
         c.setFont("Helvetica-Bold", 15)
         c.drawCentredString(w / 2, h - 95, "THI")
 
-    header_text = (settings.get("cert_header_text") or "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM").strip()
+    header_text = (settings.get("cert_header_text") or "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THI LEARNING ECOSYSTEM").strip()
     c.setFillColor(MUTED)
     c.setFont("Helvetica", _fit(c, header_text, "Helvetica", 10, w - 120))
     c.drawCentredString(w / 2, h - 130, header_text)

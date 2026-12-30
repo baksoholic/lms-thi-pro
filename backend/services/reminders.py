@@ -65,7 +65,7 @@ def render(user: dict, items: list[dict], due: str, base_url: str) -> tuple[str,
         'style="background:#005929;color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:bold">'
         'Buka Dashboard LMS</a></td></tr>'
         f'<tr><td style="padding-top:24px;font-size:11px;color:#7a8f82">Dikirim otomatis oleh {escape(EMAIL_FROM_NAME)} — '
-        'The THI Learning Excellence System, YPI Tunas Harapan Ilahi. Kami tidak pernah meminta kata sandi melalui email.</td></tr>'
+        'THI Learning Ecosystem, YPI Tunas Harapan Ilahi. Kami tidak pernah meminta kata sandi melalui email.</td></tr>'
         '</table></td></tr></table>')
     return f"Pengingat: {len(items)} tenggat LMS THI pada {due_label}", html
 

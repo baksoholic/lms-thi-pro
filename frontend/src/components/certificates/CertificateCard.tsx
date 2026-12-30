@@ -1,5 +1,6 @@
 import { Award, Printer, BadgeCheck, ShieldCheck, FileDown } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { useBranding } from "@/hooks/useBranding";
 import { fmtDate } from "@/lib/format";
 import type { Certificate } from "@/lib/types";
 
@@ -11,6 +12,9 @@ function fmtHours(h?: number | null) {
 export function CertificateCard({ cert, printable = true }: { cert: Certificate; printable?: boolean }) {
   const isOffline = cert.source === "offline";
   const verifyUrl = `${window.location.origin}/verify/${cert.serial}`;
+  const { data: branding } = useBranding();
+  const appName = branding?.app_name || "THI Learning Ecosystem";
+  const institutionName = branding?.institution_name || "YPI Tunas Harapan Ilahi";
   return (
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#d97706] via-amber-300 to-[#005929] p-[2px] shadow-2xl animate-rise" data-testid={`certificate-card-${cert.serial}`}>
       <div className="relative overflow-hidden rounded-[22px] bg-[#fffdf7] p-6 text-[#0d1f14] sm:p-8 dark:bg-[#0b2416] dark:text-emerald-50">
@@ -21,11 +25,17 @@ export function CertificateCard({ cert, printable = true }: { cert: Certificate;
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#d97706]">
               {isOffline ? "Sertifikat Pelatihan Offline" : "Sertifikat Kelulusan"}
             </p>
-            <p className="mt-1 text-xs text-[#3b5c49] dark:text-emerald-200/70">The THI Learning Excellence System · YPI Tunas Harapan Ilahi</p>
+            <p className="mt-1 text-xs text-[#3b5c49] dark:text-emerald-200/70">{appName} · {institutionName}</p>
           </div>
-          <div className="grid size-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#d97706] to-[#f59e0b] text-white shadow-lg ring-4 ring-amber-200/50">
-            <Award className="size-7" />
-          </div>
+          {branding?.has_logo && branding.logo_url ? (
+            <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg ring-2 ring-amber-300/60">
+              <img src={branding.logo_url} alt={institutionName} className="size-full object-contain" />
+            </div>
+          ) : (
+            <div className="grid size-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#d97706] to-[#f59e0b] text-white shadow-lg ring-4 ring-amber-200/50">
+              <Award className="size-7" />
+            </div>
+          )}
         </div>
         <p className="relative mt-6 text-sm text-[#3b5c49] dark:text-emerald-200/70">Diberikan kepada</p>
         <p className="relative mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl" data-testid="certificate-name">{cert.user_name}</p>

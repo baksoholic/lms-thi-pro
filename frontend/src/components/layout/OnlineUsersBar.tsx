@@ -52,7 +52,7 @@ function getPageLabel(pathname: string): string {
   if (pathname.startsWith("/admin/logs")) return "Log Pengguna";
   if (pathname.startsWith("/admin/database")) return "Backup & Restore";
   if (pathname.startsWith("/admin/integrations")) return "Integrasi";
-  return "LMS THI";
+  return "THI Learning Ecosystem";
 }
 
 function formatRelativeSeconds(iso: string): string {

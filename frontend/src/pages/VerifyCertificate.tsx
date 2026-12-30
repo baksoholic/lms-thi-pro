@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, ShieldX, Loader2 } from "lucide-react";
 import { ThemeToggle } from "@/components/common";
 import { Brand } from "@/components/layout/AppShell";
+import { useBranding } from "@/hooks/useBranding";
 import { apiGet } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import type { CertificateVerify } from "@/lib/types";
@@ -10,6 +11,9 @@ import type { CertificateVerify } from "@/lib/types";
 /** Public page opened from the QR code on a certificate — no login required. */
 export default function VerifyCertificate() {
   const { serial = "" } = useParams();
+  const { data: branding } = useBranding();
+  const appName = branding?.app_name || "THI Learning Ecosystem";
+  const institutionName = branding?.institution_name || "YPI Tunas Harapan Ilahi";
   const { data, isLoading, isError } = useQuery({
     queryKey: ["verify", serial],
     queryFn: () => apiGet<CertificateVerify>(`/certificates/verify/${encodeURIComponent(serial)}`),
@@ -23,7 +27,7 @@ export default function VerifyCertificate() {
       <div className="mx-auto max-w-2xl">
         <div className="mb-8 flex items-center justify-between"><Brand /><ThemeToggle /></div>
         <div className="glass-strong rounded-3xl p-6 sm:p-10 animate-rise">
-          <p className="overline">Verifikasi Sertifikat Resmi · YPI Tunas Harapan Ilahi</p>
+          <p className="overline">Verifikasi Sertifikat Resmi · {institutionName}</p>
           {isLoading ? (
             <p className="mt-6 flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" /> Memeriksa sertifikat…</p>
           ) : isError || !data ? (
@@ -33,7 +37,7 @@ export default function VerifyCertificate() {
                 <h1 className="text-2xl font-extrabold">Sertifikat tidak ditemukan</h1>
               </div>
               <p className="mt-3 text-sm text-muted-foreground">
-                Nomor <span className="font-mono font-semibold">{serial}</span> tidak terdaftar di LMS THI. Sertifikat ini kemungkinan tidak sah.
+                Nomor <span className="font-mono font-semibold">{serial}</span> tidak terdaftar di {appName}. Sertifikat ini kemungkinan tidak sah.
               </p>
             </div>
           ) : (
@@ -43,7 +47,7 @@ export default function VerifyCertificate() {
                 <h1 className="text-2xl font-extrabold">Sertifikat Sah</h1>
               </div>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sertifikat {isOffline ? "pelatihan offline" : "kelulusan kursus"} ini benar-benar diterbitkan oleh The THI Learning Excellence System.
+                Sertifikat {isOffline ? "pelatihan offline" : "kelulusan kursus"} ini benar-benar diterbitkan oleh {appName}.
               </p>
               <dl className="mt-6 grid gap-4 rounded-2xl border border-border bg-white/40 p-5 text-sm sm:grid-cols-2 dark:bg-white/5">
                 <div><dt className="text-xs text-muted-foreground">Nama</dt><dd className="mt-1 font-bold" data-testid="verify-name">{data.user_name}</dd></div>
@@ -63,7 +67,7 @@ export default function VerifyCertificate() {
               </dl>
             </div>
           )}
-          <Link to="/login" className="mt-8 inline-block text-sm font-semibold text-brand hover:underline" data-testid="verify-login-link">Masuk ke LMS THI</Link>
+          <Link to="/login" className="mt-8 inline-block text-sm font-semibold text-brand hover:underline" data-testid="verify-login-link">Masuk ke {appName}</Link>
         </div>
       </div>
     </div>

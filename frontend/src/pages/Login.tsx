@@ -5,6 +5,7 @@ import { ShieldCheck, ArrowRight, Sparkles, AlertTriangle, BookOpenCheck, Award,
 import { SiGoogle } from "@icons-pack/react-simple-icons";
 import { ThemeToggle, inputCls } from "@/components/common";
 import { Brand } from "@/components/layout/AppShell";
+import { useBranding } from "@/hooks/useBranding";
 import { useMeQuery } from "@/hooks/useMe";
 import { apiGet, apiPost } from "@/lib/api";
 import { beginSession } from "@/lib/session";
@@ -29,8 +30,15 @@ const ERRORS: Record<string, string> = {
 export default function Login() {
   const [params] = useSearchParams();
   const me = useMeQuery();
+  const { data: branding } = useBranding();
   const config = useQuery({ queryKey: ["auth-config"], queryFn: () => apiGet<AuthConfig>("/auth/config") });
   const error = params.get("error");
+
+  const appName = branding?.app_name || "THI Learning Ecosystem";
+  const institutionName = branding?.institution_name || "YPI Tunas Harapan Ilahi";
+  const nameWords = appName.trim().split(/\s+/);
+  const lastWord = nameWords.length > 1 ? nameWords[nameWords.length - 1] : "";
+  const leadingWords = nameWords.length > 1 ? nameWords.slice(0, -1).join(" ") : appName;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,10 +72,16 @@ export default function Login() {
             <div className="absolute inset-0 bg-gradient-to-br from-[#005929]/95 via-[#00421e]/85 to-[#005929]/60" />
             <div className="relative flex h-full flex-col p-10 text-white">
               <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-                <Sparkles className="size-3.5 text-amber-300" /> YPI Tunas Harapan Ilahi
+                <Sparkles className="size-3.5 text-amber-300" /> {institutionName}
               </span>
               <h1 className="mt-6 text-4xl font-extrabold leading-tight tracking-tight">
-                The THI Learning<br />Excellence <span className="text-amber-300">System</span>
+                {leadingWords}
+                {lastWord && (
+                  <>
+                    <br />
+                    <span className="text-amber-300">{lastWord}</span>
+                  </>
+                )}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-emerald-50/90">
                 Ruang tumbuh profesional bagi seluruh pendidik TKIT, SDIT, SMPIT, dan SMAIT — belajar, berbagi, dan meneladani.
@@ -215,7 +229,7 @@ export default function Login() {
           </div>
         </div>
 
-        <p className="mt-6 text-xs text-muted-foreground">© YPI Tunas Harapan Ilahi · LMS internal untuk pendidik</p>
+        <p className="mt-6 text-xs text-muted-foreground">© {institutionName} · {appName}</p>
       </div>
     </div>
   );

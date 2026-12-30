@@ -55,10 +55,10 @@ const NAV_SUPERADMIN = [
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   const { data: branding } = useBranding();
-  const appName = branding?.app_name || "LMS THI";
-  const subtitle = branding?.app_subtitle || "Learning Excellence";
-  const parts = appName.split(" ");
-  const firstWord = parts[0] || "LMS";
+  const appName = branding?.app_name || "THI Learning Ecosystem";
+  const subtitle = branding?.app_subtitle || "YPI Tunas Harapan Ilahi";
+  const parts = appName.trim().split(/\s+/);
+  const firstWord = parts[0] || "THI";
   const restWords = parts.slice(1).join(" ");
 
   return (
@@ -160,6 +160,7 @@ function UserBlock({ user }: { user: User }) {
 
 export default function AppShell() {
   const me = useMeQuery();
+  const { data: branding } = useBranding();
   const unitCodes = useUnitCodes();
   const [open, setOpen] = useState(false);
 
@@ -195,8 +196,8 @@ export default function AppShell() {
           </button>
           <div className="lg:hidden"><Brand compact /></div>
           <div className="hidden min-w-0 lg:block">
-            <p className="truncate text-sm font-semibold">The THI Learning Excellence System</p>
-            <p className="truncate text-xs text-muted-foreground">YPI Tunas Harapan Ilahi · {unitCodes.join(" · ")}</p>
+            <p className="truncate text-sm font-semibold">{branding?.app_name || "THI Learning Ecosystem"}</p>
+            <p className="truncate text-xs text-muted-foreground">{branding?.institution_name || "YPI Tunas Harapan Ilahi"} · {unitCodes.join(" · ")}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {user && <OnlineUsersBar currentUser={user} />}

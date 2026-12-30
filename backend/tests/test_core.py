@@ -26,6 +26,7 @@ from models.schemas import new_id, now_utc  # noqa: E402
 from routers import admin as admin_router  # noqa: E402
 from routers import auth as auth_router  # noqa: E402
 from routers import learning as learning_router  # noqa: E402
+from routers import settings as settings_router  # noqa: E402
 from routers import superadmin as superadmin_router  # noqa: E402
 import server  # noqa: E402
 from services import hrms_sso, integration_config, progress  # noqa: E402
@@ -194,7 +195,17 @@ class FakeDB:
 @pytest.fixture
 def fake_db(monkeypatch):
     fdb = FakeDB()
-    for mod in (auth_lib, auth_router, superadmin_router, admin_router, learning_router, progress, hrms_sso, integration_config):
+    for mod in (
+        auth_lib,
+        auth_router,
+        superadmin_router,
+        admin_router,
+        learning_router,
+        settings_router,
+        progress,
+        hrms_sso,
+        integration_config,
+    ):
         monkeypatch.setattr(mod, "db", fdb)
     monkeypatch.setattr(superadmin_router, "ensure_indexes", lambda: _noop_async())
     monkeypatch.setattr(superadmin_router, "run_migrations_and_bootstrap", lambda: _noop_async())
@@ -393,3 +404,9 @@ async def test_auth_rbac_and_backup_restore_api(fake_db, monkeypatch):
         r_file = await client.get("/api/submissions/sub-drive-1/file")
         assert r_file.status_code == 200
         assert r_file.content == b"%PDF-1.4\n"
+
+        # Default branding returns THI Learning Ecosystem
+        r_brand = await client.get("/api/branding")
+        assert r_brand.status_code == 200
+        assert r_brand.json()["app_name"] == "THI Learning Ecosystem"
+        assert r_brand.json()["institution_name"] == "YPI Tunas Harapan Ilahi"

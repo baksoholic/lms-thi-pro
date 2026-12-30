@@ -11,8 +11,8 @@ import type { CertificateSettings, ReminderPreview, ReminderRunOut } from "@/lib
 
 function BrandingForm({ initial }: { initial: CertificateSettings }) {
   const qc = useQueryClient();
-  const [appName, setAppName] = useState(initial.app_name ?? "LMS THI");
-  const [appSubtitle, setAppSubtitle] = useState(initial.app_subtitle ?? "Learning Excellence");
+  const [appName, setAppName] = useState(initial.app_name ?? "THI Learning Ecosystem");
+  const [appSubtitle, setAppSubtitle] = useState(initial.app_subtitle ?? "YPI Tunas Harapan Ilahi");
   const [institutionName, setInstitutionName] = useState(initial.institution_name ?? "YPI Tunas Harapan Ilahi");
   const logoRef = useRef<HTMLInputElement>(null);
 
@@ -96,10 +96,10 @@ function BrandingForm({ initial }: { initial: CertificateSettings }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold">Nama Aplikasi
-            <input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="LMS THI" className={cn(inputCls, "mt-1.5")} data-testid="settings-app-name-input" />
+            <input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="THI Learning Ecosystem" className={cn(inputCls, "mt-1.5")} data-testid="settings-app-name-input" />
           </label>
           <label className="block text-sm font-semibold">Subjudul Aplikasi
-            <input value={appSubtitle} onChange={(e) => setAppSubtitle(e.target.value)} placeholder="Learning Excellence" className={cn(inputCls, "mt-1.5")} data-testid="settings-app-subtitle-input" />
+            <input value={appSubtitle} onChange={(e) => setAppSubtitle(e.target.value)} placeholder="YPI Tunas Harapan Ilahi" className={cn(inputCls, "mt-1.5")} data-testid="settings-app-subtitle-input" />
           </label>
         </div>
 
