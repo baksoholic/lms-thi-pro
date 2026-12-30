@@ -49,9 +49,25 @@ async def ensure_unit_exists(code: str, name: str | None = None, source: str = "
     })
 
 
+async def migrate_legacy_branding() -> None:
+    """One-time migration from legacy default 'LMS THI' branding to 'THI Learning Ecosystem'."""
+    doc = await db.settings.find_one({"key": "certificate"})
+    if not doc or doc.get("branding_ecosystem_migrated"):
+        return
+    updates: dict = {"branding_ecosystem_migrated": True}
+    if (doc.get("app_name") or "").strip() == "LMS THI":
+        updates["app_name"] = "THI Learning Ecosystem"
+    if (doc.get("app_subtitle") or "").strip() == "Learning Excellence":
+        updates["app_subtitle"] = "YPI Tunas Harapan Ilahi"
+    if (doc.get("cert_header_text") or "").strip() == "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THE THI LEARNING EXCELLENCE SYSTEM":
+        updates["cert_header_text"] = "YAYASAN PENDIDIKAN ISLAM TUNAS HARAPAN ILAHI · THI LEARNING ECOSYSTEM"
+    await db.settings.update_one({"key": "certificate"}, {"$set": updates})
+
+
 async def run_migrations_and_bootstrap() -> None:
     """Ensure default master units, role migrations, and the configured Super Admin account exist."""
     await ensure_default_units()
+    await migrate_legacy_branding()
     await db.users.update_many({"role": "trainer"}, {"$set": {"role": "fasilitator"}})
     await db.hrms_directory.update_many({"role": "trainer"}, {"$set": {"role": "fasilitator"}})
     email = (os.environ.get("SUPERADMIN_EMAIL") or "").strip().lower()

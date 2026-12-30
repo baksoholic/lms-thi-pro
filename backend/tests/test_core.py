@@ -22,6 +22,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://belajar.thi.web.id, http://localh
 
 from email_guard import _assert_safe_email  # noqa: E402
 from lib import auth as auth_lib  # noqa: E402
+from lib import bootstrap as bootstrap_lib  # noqa: E402
 from models.schemas import new_id, now_utc  # noqa: E402
 from routers import admin as admin_router  # noqa: E402
 from routers import auth as auth_router  # noqa: E402
@@ -197,6 +198,7 @@ def fake_db(monkeypatch):
     fdb = FakeDB()
     for mod in (
         auth_lib,
+        bootstrap_lib,
         auth_router,
         superadmin_router,
         admin_router,
@@ -410,3 +412,15 @@ async def test_auth_rbac_and_backup_restore_api(fake_db, monkeypatch):
         assert r_brand.status_code == 200
         assert r_brand.json()["app_name"] == "THI Learning Ecosystem"
         assert r_brand.json()["institution_name"] == "YPI Tunas Harapan Ilahi"
+
+        # Legacy DB settings 'LMS THI' are migrated once to 'THI Learning Ecosystem'
+        await fake_db.settings.insert_one({
+            "key": "certificate",
+            "app_name": "LMS THI",
+            "app_subtitle": "Learning Excellence",
+        })
+        await bootstrap_lib.migrate_legacy_branding()
+        r_brand2 = await client.get("/api/branding")
+        assert r_brand2.status_code == 200
+        assert r_brand2.json()["app_name"] == "THI Learning Ecosystem"
+        assert r_brand2.json()["app_subtitle"] == "YPI Tunas Harapan Ilahi"
