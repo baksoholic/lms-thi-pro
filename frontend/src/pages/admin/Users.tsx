@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, ShieldAlert, ShieldCheck, UserCheck, UserPlus, UserX, Users as UsersIcon, X } from "lucide-react";
+import { Loader2, Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, UserCheck, UserPlus, UserX, Users as UsersIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, GlassCard, PageHeader, SearchBox, Skeleton, UnitChips, btnGhost, btnPrimary, inputCls } from "@/components/common";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/hooks/useMe";
 import { useUnitCodes } from "@/hooks/useUnits";
-import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import { errMsg, fmtDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Role, Unit, User, UserCreateIn } from "@/lib/types";
+import type { HrmsSyncOut, Role, Unit, User, UserCreateIn, UserUpdateIn } from "@/lib/types";
 
 const ROLE_LABEL: Record<Role, string> = {
   guru: "Pegawai / Peserta",
@@ -46,6 +47,14 @@ export default function Users() {
   const [q, setQ] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<UserCreateIn>(EMPTY_FORM);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editForm, setEditForm] = useState<UserUpdateIn>({
+    employee_id: "",
+    full_name: "",
+    email: "",
+    unit: "",
+    position: "",
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-users", unit, roleFilter, q],
@@ -93,6 +102,39 @@ export default function Users() {
     onError: (e) => toast.error(errMsg(e, "Gagal mengubah status pengguna")),
   });
 
+  const updateUser = useMutation({
+    mutationFn: () => {
+      if (!editingUser) throw new Error("No user selected");
+      return apiPut<User>(`/admin/users/${editingUser.id}`, editForm);
+    },
+    onSuccess: (updated) => {
+      toast.success(`Profil ${updated.full_name} (${updated.unit}) diperbarui`);
+      setEditingUser(null);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal memperbarui profil pengguna")),
+  });
+
+  const syncHrms = useMutation({
+    mutationFn: () => apiPost<HrmsSyncOut>("/admin/users/sync-hrms"),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (e) => toast.error(errMsg(e, "Gagal menarik data pegawai dari HRMS")),
+  });
+
+  const openEdit = (u: User) => {
+    setEditingUser(u);
+    setEditForm({
+      employee_id: u.employee_id,
+      full_name: u.full_name,
+      email: u.email,
+      unit: u.unit,
+      position: u.position,
+    });
+  };
+
   const canCreate =
     form.employee_id.trim().length >= 2 &&
     form.full_name.trim().length >= 2 &&
@@ -110,6 +152,16 @@ export default function Users() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <SearchBox value={q} onChange={setQ} placeholder="Cari nama, NIP, atau email…" testId="users-search-input" />
+            <button
+              type="button"
+              onClick={() => syncHrms.mutate()}
+              disabled={syncHrms.isPending}
+              className={btnGhost}
+              data-testid="users-sync-hrms-btn"
+            >
+              {syncHrms.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              Tarik dari HRMS
+            </button>
             <button
               type="button"
               onClick={() => setShowCreate((s) => !s)}
@@ -302,7 +354,17 @@ export default function Users() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(u)}
+                      title="Ubah unit, jabatan, atau profil"
+                      className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-white/80 dark:hover:bg-white/10"
+                      data-testid={`user-edit-btn-${u.employee_id}`}
+                    >
+                      <Pencil className="size-3.5" /> Edit
+                    </button>
+
                     <select
                       aria-label={`Peran ${u.full_name}`}
                       value={u.role}
@@ -345,6 +407,84 @@ export default function Users() {
           </div>
         </GlassCard>
       )}
+
+      <Dialog open={!!editingUser} onOpenChange={(open) => { if (!open) setEditingUser(null); }}>
+        <DialogContent className="glass-strong sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Profil &amp; Unit Pengguna</DialogTitle>
+          </DialogHeader>
+          <form
+            className="mt-2 grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateUser.mutate();
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold">NIP / ID Pegawai
+                <input
+                  required
+                  value={editForm.employee_id}
+                  onChange={(e) => setEditForm((f) => ({ ...f, employee_id: e.target.value }))}
+                  className={cn(inputCls, "mt-1")}
+                  data-testid="edit-user-empid-input"
+                />
+              </label>
+              <label className="block text-xs font-semibold">Unit Sekolah / Lembaga
+                <input
+                  required
+                  list="edit-unit-options"
+                  value={editForm.unit}
+                  onChange={(e) => setEditForm((f) => ({ ...f, unit: e.target.value.toUpperCase() }))}
+                  placeholder="Mis. SDIT MOTHI"
+                  className={cn(inputCls, "mt-1")}
+                  data-testid="edit-user-unit-input"
+                />
+                <datalist id="edit-unit-options">
+                  {unitCodes.map((u) => <option key={u} value={u} />)}
+                </datalist>
+              </label>
+            </div>
+            <label className="block text-xs font-semibold">Nama Lengkap
+              <input
+                required
+                value={editForm.full_name}
+                onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
+                className={cn(inputCls, "mt-1")}
+                data-testid="edit-user-name-input"
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold">Email
+                <input
+                  required
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                  className={cn(inputCls, "mt-1")}
+                  data-testid="edit-user-email-input"
+                />
+              </label>
+              <label className="block text-xs font-semibold">Jabatan
+                <input
+                  required
+                  value={editForm.position}
+                  onChange={(e) => setEditForm((f) => ({ ...f, position: e.target.value }))}
+                  className={cn(inputCls, "mt-1")}
+                  data-testid="edit-user-position-input"
+                />
+              </label>
+            </div>
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" className={btnGhost} onClick={() => setEditingUser(null)}>Batal</button>
+              <button type="submit" className={btnPrimary} disabled={updateUser.isPending} data-testid="edit-user-save-btn">
+                {updateUser.isPending && <Loader2 className="size-4 animate-spin" />}
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

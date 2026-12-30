@@ -41,6 +41,22 @@ export interface UserCreateIn {
   is_active: boolean;
 }
 
+export interface UserUpdateIn {
+  employee_id: string;
+  full_name: string;
+  email: string;
+  unit: Unit;
+  position: string;
+}
+
+export interface HrmsSyncOut {
+  fetched: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  message: string;
+}
+
 export interface HrmsEmployee {
   employee_id: string;
   full_name: string;

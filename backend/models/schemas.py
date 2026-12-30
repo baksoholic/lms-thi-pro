@@ -94,6 +94,22 @@ class UserStatusIn(BaseModel):
     is_active: bool
 
 
+class UserUpdateIn(BaseModel):
+    employee_id: str = Field(min_length=2, max_length=60)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=4, max_length=200)
+    unit: Unit
+    position: str = Field(min_length=2, max_length=120)
+
+
+class HrmsSyncOut(BaseModel):
+    fetched: int
+    created: int
+    updated: int
+    skipped: int
+    message: str
+
+
 class ConfigItem(BaseModel):
     name: str
     is_set: bool

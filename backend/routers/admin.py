@@ -3,18 +3,19 @@ import re
 import uuid
 from typing import Optional
 
+import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from emailer import EMAIL_REPLY_TO, SMTP_DEFAULTS, email_mode, reply_to_email
 from lib.auth import hash_password, require_admin, require_course_manager, require_superadmin, serialize_user
 from lib.db import db
-from models.schemas import (Course, CourseIn, DriveCheck, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
-                            Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, new_id, now_utc)
+from models.schemas import (Course, CourseIn, DriveCheck, HrmsSyncOut, IntegrationStatus, IntegrationUpdateIn, ReviewIn,
+                            Submission, User, UserCreateIn, UserRoleIn, UserStatusIn, UserUpdateIn, new_id, now_utc)
 from services import hrms_sso
 from services.drive import check_drive, drive_configured, reset_token_cache, upload_to_drive
 from services.hrms_sync import sync_certificate_to_hrms
-from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, last_updated_at,
+from services.integration_config import (ALL_KEYS, DRIVE_KEYS, SMTP_KEYS, get_setting, last_updated_at,
                                          load_integration_config, public_values, save_integration_config,
                                          setting_meta)
 from services.progress import ensure_certificate, log_activity, submission_out
@@ -30,10 +31,11 @@ HRMS_STATUS_KEYS = (
     "HRMS_CLIENT_SECRET",
     "HRMS_JWT_SECRET",
     "HRMS_CALLBACK_URL",
+    "HRMS_EMPLOYEES_SYNC_URL",
     "HRMS_TRAINING_SYNC_URL",
     "HRMS_SYNC_SECRET",
 )
-URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL", "HRMS_TRAINING_SYNC_URL")
+URL_KEYS = ("HRMS_SSO_URL", "HRMS_CALLBACK_URL", "HRMS_EMPLOYEES_SYNC_URL", "HRMS_TRAINING_SYNC_URL")
 EMAIL_KEYS = ("SMTP_USER", "SMTP_FROM_EMAIL", "EMAIL_REPLY_TO")
 THUMBNAIL_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
 MATERIAL_MAX_BYTES = 25 * 1024 * 1024
@@ -211,6 +213,139 @@ async def update_user_status(user_id: str, body: UserStatusIn, admin: dict = Dep
     target["is_active"] = body.is_active
     await log_activity(admin["id"], "module", f"{'Mengaktifkan' if body.is_active else 'Menonaktifkan'} akun {target['full_name']}")
     return User(**serialize_user(target))
+
+
+@router.put("/users/{user_id}", response_model=User)
+async def update_user_profile(user_id: str, body: UserUpdateIn, admin: dict = Depends(require_superadmin)):
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target:
+        raise HTTPException(404, "Pengguna tidak ditemukan")
+    email = body.email.strip().lower()
+    emp_id = body.employee_id.strip()
+    unit = body.unit.strip().upper()
+    full_name = body.full_name.strip()
+    position = body.position.strip()
+    if await db.users.find_one({"email": email, "id": {"$ne": user_id}}):
+        raise HTTPException(409, "Email sudah digunakan pengguna lain")
+    if await db.users.find_one({"employee_id": emp_id, "id": {"$ne": user_id}}):
+        raise HTTPException(409, "NIP / ID Pegawai sudah digunakan pengguna lain")
+
+    upd = {
+        "employee_id": emp_id,
+        "full_name": full_name,
+        "email": email,
+        "unit": unit,
+        "position": position,
+        "updated_at": now_utc(),
+    }
+    await db.users.update_one({"id": user_id}, {"$set": upd})
+    await db.user_presence.update_one(
+        {"user_id": user_id},
+        {"$set": {"full_name": full_name, "unit": unit, "position": position}},
+    )
+    await db.certificates.update_many(
+        {"user_id": user_id},
+        {"$set": {"user_name": full_name, "employee_id": emp_id, "unit": unit}},
+    )
+    target.update(upd)
+    await log_activity(admin["id"], "module", f"Memperbarui profil {full_name} (unit {unit}, jabatan {position})")
+    return User(**serialize_user(target))
+
+
+@router.post("/users/sync-hrms", response_model=HrmsSyncOut)
+async def sync_users_from_hrms(admin: dict = Depends(require_superadmin)):
+    await load_integration_config()
+    explicit = get_setting("HRMS_EMPLOYEES_SYNC_URL")
+    base = get_setting("HRMS_SSO_URL").rstrip("/")
+    url = explicit or (f"{base}/api/integrations/lms/employees" if base else "")
+    secret = get_setting("HRMS_SYNC_SECRET")
+    if not url or not secret:
+        raise HTTPException(
+            400,
+            "Integrasi HRMS belum lengkap. Isi URL Server HRMS (atau Endpoint Tarik Pegawai) dan Secret Key Sinkronisasi di menu Integrasi.",
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.get(
+                url,
+                headers={"Authorization": f"Bearer {secret}", "X-LMS-Secret": secret},
+            )
+    except Exception as exc:
+        logger.warning("HRMS employee sync request failed: %s", exc)
+        raise HTTPException(502, f"Gagal menghubungi server HRMS: {exc}")
+
+    if resp.status_code >= 400:
+        raise HTTPException(502, f"Server HRMS menolak permintaan (HTTP {resp.status_code}): {resp.text[:160]}")
+
+    payload = resp.json()
+    if isinstance(payload, list):
+        rows = payload
+    elif isinstance(payload, dict):
+        rows = payload.get("employees") or payload.get("users") or payload.get("items") or payload.get("data") or []
+    else:
+        rows = []
+
+    if not isinstance(rows, list):
+        raise HTTPException(502, "Format respons daftar pegawai dari HRMS tidak valid")
+
+    created = 0
+    updated = 0
+    skipped = 0
+    now = now_utc()
+    valid_roles = {"guru", "fasilitator", "viewer", "admin", "superadmin"}
+
+    for item in rows:
+        if not isinstance(item, dict):
+            skipped += 1
+            continue
+        emp_id = str(item.get("employee_id") or item.get("nip") or "").strip()
+        full_name = str(item.get("full_name") or item.get("name") or "").strip()
+        email = str(item.get("email") or "").strip().lower()
+        unit = str(item.get("unit") or "").strip().upper()
+        position = str(item.get("position") or item.get("jabatan") or "Pegawai").strip()
+        if not emp_id or not full_name or not email or not unit:
+            skipped += 1
+            continue
+
+        is_active = bool(item.get("is_active", True))
+        incoming_role = str(item.get("role") or "guru").strip().lower()
+        role = incoming_role if incoming_role in valid_roles else "guru"
+
+        existing = await db.users.find_one({"employee_id": emp_id}) or await db.users.find_one({"email": email})
+        if existing:
+            await db.users.update_one(
+                {"id": existing["id"]},
+                {"$set": {
+                    "employee_id": emp_id,
+                    "full_name": full_name,
+                    "email": email,
+                    "unit": unit,
+                    "position": position,
+                    "is_active": is_active,
+                    "updated_at": now,
+                }},
+            )
+            updated += 1
+        else:
+            await db.users.insert_one({
+                "id": new_id(),
+                "employee_id": emp_id,
+                "full_name": full_name,
+                "email": email,
+                "unit": unit,
+                "position": position,
+                "role": role,
+                "is_active": is_active,
+                "created_at": now,
+                "updated_at": now,
+                "last_login_at": None,
+            })
+            created += 1
+
+    msg = f"Sinkronisasi HRMS selesai: {created} ditambahkan, {updated} diperbarui, {skipped} dilewati."
+    await log_activity(admin["id"], "module", msg)
+    return {"fetched": len(rows), "created": created, "updated": updated, "skipped": skipped, "message": msg}
 
 
 @router.post("/courses/thumbnail")

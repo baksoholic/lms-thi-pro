@@ -47,6 +47,13 @@ const HRMS_FIELDS: FieldSpec[] = [
     copyable: true,
   },
   {
+    key: "HRMS_EMPLOYEES_SYNC_URL",
+    label: "Endpoint Tarik Data Pegawai HRMS (opsional)",
+    type: "url",
+    placeholder: "https://hrms.thi.web.id/api/integrations/lms/employees",
+    help: "Kosongkan agar otomatis memakai {HRMS_SSO_URL}/api/integrations/lms/employees.",
+  },
+  {
     key: "HRMS_TRAINING_SYNC_URL",
     label: "Endpoint Sinkronisasi Pelatihan HRMS (opsional)",
     type: "url",
