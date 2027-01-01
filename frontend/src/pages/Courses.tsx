@@ -32,7 +32,7 @@ export default function Courses() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72" />)}</div>
       ) : data?.length ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="courses-grid">
-          {data.map((c) => <CourseCard key={c.id} course={c} />)}
+          {data.map((c, i) => <CourseCard key={c.id} course={c} index={i} />)}
         </div>
       ) : (
         <EmptyState title="Belum ada kursus" text="Kursus untuk filter ini belum tersedia." testId="courses-empty" />

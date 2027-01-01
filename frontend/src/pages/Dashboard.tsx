@@ -117,7 +117,7 @@ function GuruDashboard() {
             <div>
               <h2 className="mb-3 text-lg font-bold">Kursus Anda</h2>
               {courses.length ? (
-                <div className="grid gap-4 sm:grid-cols-2">{courses.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+                <div className="grid gap-4 sm:grid-cols-2">{courses.map((c, i) => <CourseCard key={c.id} course={c} index={i} />)}</div>
               ) : <EmptyState title="Kursus tidak ditemukan" text="Coba kata kunci lain." testId="dashboard-courses-empty" />}
             </div>
             <GlassCard className="h-fit p-5 sm:p-6">

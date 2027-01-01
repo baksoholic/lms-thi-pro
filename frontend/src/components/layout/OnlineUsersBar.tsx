@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { MapPin, Search, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiPost } from "@/lib/api";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -155,17 +157,25 @@ export function OnlineUsersBar({ currentUser }: { currentUser: User }) {
         {/* Google Sheets-style overlapping avatar stack */}
         <div className="flex items-center -space-x-2">
           {visibleAvatars.map((u) => (
-            <div
-              key={u.user_id}
-              title={`${u.full_name}${u.user_id === currentUser.id ? " (Anda)" : ""} · ${u.page_label || "LMS THI"}`}
-              className={cn(
-                "relative grid size-7 place-items-center rounded-full bg-gradient-to-br text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#06130b]",
-                colorForUser(u.user_id),
-              )}
-            >
-              {initials(u.full_name)}
-              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#06130b]" />
-            </div>
+            <Tooltip key={u.user_id}>
+              <TooltipTrigger
+                render={
+                  <div
+                    className={cn(
+                      "relative grid size-7 place-items-center rounded-full bg-gradient-to-br text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#06130b]",
+                      colorForUser(u.user_id),
+                    )}
+                  >
+                    {initials(u.full_name)}
+                    <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#06130b]" />
+                  </div>
+                }
+              />
+              <TooltipContent side="bottom">
+                <p className="font-semibold">{u.full_name}{u.user_id === currentUser.id ? " (Anda)" : ""}</p>
+                <p className="text-[11px] opacity-80">{u.page_label || "LMS THI"}</p>
+              </TooltipContent>
+            </Tooltip>
           ))}
           {overflowCount > 0 && (
             <div className="grid size-7 place-items-center rounded-full bg-muted text-[10px] font-bold text-foreground ring-2 ring-white dark:ring-[#06130b]">
@@ -226,50 +236,56 @@ export function OnlineUsersBar({ currentUser }: { currentUser: User }) {
               Tidak ada pengguna online yang cocok.
             </div>
           ) : (
-            filteredUsers.map((u) => {
-              const isSelf = u.user_id === currentUser.id;
-              return (
-                <div
-                  key={u.user_id}
-                  className={cn(
-                    "flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-white/40 dark:hover:bg-white/5",
-                    isSelf && "bg-brand-soft/40",
-                  )}
-                >
-                  <div
+            <AnimatePresence initial={false}>
+              {filteredUsers.map((u) => {
+                const isSelf = u.user_id === currentUser.id;
+                return (
+                  <motion.div
+                    key={u.user_id}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.15 }}
                     className={cn(
-                      "relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br text-xs font-bold text-white",
-                      colorForUser(u.user_id),
+                      "flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-white/40 dark:hover:bg-white/5",
+                      isSelf && "bg-brand-soft/40",
                     )}
                   >
-                    {initials(u.full_name)}
-                    <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#06130b]" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-semibold">{u.full_name}</p>
-                      {isSelf && (
-                        <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
-                          Anda
-                        </span>
+                    <div
+                      className={cn(
+                        "relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br text-xs font-bold text-white",
+                        colorForUser(u.user_id),
                       )}
+                    >
+                      {initials(u.full_name)}
+                      <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#06130b]" />
                     </div>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {roleLabel(u.role)}
-                      {u.unit ? ` · ${u.unit}` : ""}
-                      {u.position ? ` · ${u.position}` : ""}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 truncate font-medium text-foreground/80">
-                        <MapPin className="size-3 shrink-0 text-brand" />
-                        <span className="truncate">{u.page_label || "LMS THI"}</span>
-                      </span>
-                      <span className="shrink-0">{formatRelativeSeconds(u.last_seen_at)}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-xs font-semibold">{u.full_name}</p>
+                        {isSelf && (
+                          <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                            Anda
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {roleLabel(u.role)}
+                        {u.unit ? ` · ${u.unit}` : ""}
+                        {u.position ? ` · ${u.position}` : ""}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 truncate font-medium text-foreground/80">
+                          <MapPin className="size-3 shrink-0 text-brand" />
+                          <span className="truncate">{u.page_label || "LMS THI"}</span>
+                        </span>
+                        <span className="shrink-0">{formatRelativeSeconds(u.last_seen_at)}</span>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           )}
         </div>
       </PopoverContent>

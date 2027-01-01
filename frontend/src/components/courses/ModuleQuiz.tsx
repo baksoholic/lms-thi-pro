@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, XCircle, Sparkles, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -83,20 +84,26 @@ export function ModuleQuiz({ courseId, module }: { courseId: string; module: Mod
                   />
                 </div>
               )}
-              {r && (
-                <div
-                  className={cn("mt-3 flex gap-2 rounded-xl p-3 text-sm",
-                    r.type === "essay" ? "bg-gold-soft/70 text-amber-950 dark:text-amber-100" : r.correct ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100" : "bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100")}
-                  data-testid={`quiz-q${i}-feedback`}
-                >
-                  {r.type === "essay" ? <Sparkles className="mt-0.5 size-4 shrink-0 text-gold" /> : r.correct ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <XCircle className="mt-0.5 size-4 shrink-0" />}
-                  <div>
-                    {r.type === "essay" && <p className="text-xs font-bold uppercase tracking-wider">Umpan balik AI {r.score !== null && `· ${r.score}/100`}</p>}
-                    <p>{r.feedback}</p>
-                    {r.type === "essay" && r.model_answer && <p className="mt-2 text-xs opacity-80"><strong>Contoh jawaban ideal:</strong> {r.model_answer}</p>}
-                  </div>
-                </div>
-              )}
+              <AnimatePresence>
+                {r && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0, y: -4 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    className={cn("mt-3 flex gap-2 overflow-hidden rounded-xl p-3 text-sm",
+                      r.type === "essay" ? "bg-gold-soft/70 text-amber-950 dark:text-amber-100" : r.correct ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100" : "bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100")}
+                    data-testid={`quiz-q${i}-feedback`}
+                  >
+                    {r.type === "essay" ? <Sparkles className="mt-0.5 size-4 shrink-0 text-gold" /> : r.correct ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <XCircle className="mt-0.5 size-4 shrink-0" />}
+                    <div>
+                      {r.type === "essay" && <p className="text-xs font-bold uppercase tracking-wider">Umpan balik AI {r.score !== null && `· ${r.score}/100`}</p>}
+                      <p>{r.feedback}</p>
+                      {r.type === "essay" && r.model_answer && <p className="mt-2 text-xs opacity-80"><strong>Contoh jawaban ideal:</strong> {r.model_answer}</p>}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
           );
         })}

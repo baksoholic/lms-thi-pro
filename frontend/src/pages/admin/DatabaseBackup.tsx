@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Database, Download, Loader2, RefreshCw, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { GlassCard, PageHeader, Skeleton, btnGhost, btnPrimary } from "@/components/common";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { apiGet, apiUpload } from "@/lib/api";
 import { errMsg } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -180,25 +180,23 @@ export default function DatabaseBackup() {
         </GlassCard>
       </div>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent data-testid="db-restore-confirm-dialog">
-          <DialogHeader>
-            <DialogTitle>Konfirmasi Restore Database</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent data-testid="db-restore-confirm-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Konfirmasi Restore Database</AlertDialogTitle>
+            <AlertDialogDescription>
               Proses ini akan mengganti koleksi data saat ini dengan isi berkas{" "}
               <span className="font-mono font-semibold text-foreground">{selectedFile?.name}</span>. Sesi login Anda tetap dipertahankan.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <button type="button" onClick={() => setConfirmOpen(false)} className={btnGhost}>
-              Batal
-            </button>
-            <button type="button" onClick={confirmRestore} className={btnPrimary} data-testid="db-restore-confirm-btn">
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRestore} data-testid="db-restore-confirm-btn">
               Ya, Jalankan Restore
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Plus, Trash2, Save, ChevronDown, ChevronUp, Loader2, ArrowLeft, Video, UploadCloud, FileText, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GlassCard, PageHeader, Skeleton, btnPrimary, btnGhost, inputCls } from "@/components/common";
+import { Switch } from "@/components/ui/switch";
 import { apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import { errMsg, toEmbed } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -426,8 +427,8 @@ function Builder({ initial, courseId }: { initial: CourseIn; courseId?: string }
               <Field label="Percobaan"><input type="number" min={1} max={10} value={c.max_attempts} onChange={(e) => set("max_attempts", Number(e.target.value) || 1)} className={inputCls} data-testid="builder-attempts-input" /></Field>
               <Field label="Menit"><input type="number" min={1} max={180} value={c.final_duration_minutes} onChange={(e) => set("final_duration_minutes", Number(e.target.value) || 1)} className={inputCls} data-testid="builder-duration-input" /></Field>
             </div>
-            <label className="flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" className="accent-[#005929]" checked={c.is_active} onChange={(e) => set("is_active", e.target.checked)} data-testid="builder-active-toggle" />
+            <label className="flex items-center gap-2.5 text-sm font-semibold">
+              <Switch checked={c.is_active} onCheckedChange={(v) => set("is_active", v)} data-testid="builder-active-toggle" />
               Kursus aktif (tampil untuk peserta)
             </label>
           </GlassCard>

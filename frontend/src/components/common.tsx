@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { motion } from "motion/react";
 import { Moon, Sun, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
@@ -52,16 +53,23 @@ export function KpiCard({ icon, label, value, hint, tone = "brand", testId }: {
     rose: "from-rose-500 to-amber-500 text-white",
   };
   return (
-    <GlassCard className="glass-hover animate-rise p-5" data-testid={testId}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight" data-testid={`${testId}-value`}>{value}</p>
-          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -2 }}
+    >
+      <GlassCard className="glass-hover p-5" data-testid={testId}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+            <p className="mt-2 text-3xl font-extrabold tracking-tight" data-testid={`${testId}-value`}>{value}</p>
+            {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+          </div>
+          <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br shadow-lg", tones[tone])}>{icon}</div>
         </div>
-        <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br shadow-lg", tones[tone])}>{icon}</div>
-      </div>
-    </GlassCard>
+      </GlassCard>
+    </motion.div>
   );
 }
 
@@ -71,7 +79,12 @@ export function ProgressBar({ value, className, testId }: { value: number; class
       className={cn("h-2 w-full overflow-hidden rounded-full bg-emerald-900/10 dark:bg-white/10", className)}
       role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} data-testid={testId}
     >
-      <div className="h-full rounded-full bg-gradient-to-r from-[#005929] via-[#107c41] to-[#d97706] transition-[width] duration-700" style={{ width: `${value}%` }} />
+      <motion.div
+        className="h-full rounded-full bg-gradient-to-r from-[#005929] via-[#107c41] to-[#d97706]"
+        initial={{ width: 0 }}
+        animate={{ width: `${value}%` }}
+        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+      />
     </div>
   );
 }
@@ -101,12 +114,19 @@ export function UnitChips({ value, onChange, testPrefix = "unit-filter" }: { val
             data-testid={`${testPrefix}-${(u || "semua").toLowerCase()}`}
             aria-pressed={active}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 active:scale-95",
+              "relative rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 active:scale-95",
               active
-                ? "border-transparent bg-primary text-primary-foreground shadow-md"
+                ? "border-transparent text-primary-foreground shadow-md"
                 : "border-border bg-white/50 text-foreground hover:bg-white/80 dark:bg-white/5 dark:hover:bg-white/10",
             )}
           >
+            {active && (
+              <motion.span
+                layoutId={`${testPrefix}-active-pill`}
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="absolute inset-0 -z-10 rounded-full bg-primary"
+              />
+            )}
             {u || "Semua Unit"}
           </button>
         );

@@ -1,13 +1,20 @@
 import { Link } from "react-router-dom";
+import { motion } from "motion/react";
 import { Layers, CalendarDays } from "lucide-react";
 import { GlassCard, GradBadge, ProgressBar } from "@/components/common";
 import { fmtDate } from "@/lib/format";
 import type { CourseSummary } from "@/lib/types";
 
-export function CourseCard({ course }: { course: CourseSummary }) {
+export function CourseCard({ course, index = 0 }: { course: CourseSummary; index?: number }) {
   return (
-    <Link to={`/courses/${course.id}`} data-testid={`course-card-${course.id}`} className="group block animate-rise">
-      <GlassCard className="glass-hover h-full overflow-hidden">
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.24), ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -3 }}
+    >
+      <Link to={`/courses/${course.id}`} data-testid={`course-card-${course.id}`} className="group block h-full">
+        <GlassCard className="glass-hover h-full overflow-hidden">
         <div className="relative h-36 overflow-hidden">
           {course.thumbnail ? (
             <img src={course.thumbnail} alt={course.title} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
@@ -39,6 +46,7 @@ export function CourseCard({ course }: { course: CourseSummary }) {
           </div>
         </div>
       </GlassCard>
-    </Link>
+      </Link>
+    </motion.div>
   );
 }

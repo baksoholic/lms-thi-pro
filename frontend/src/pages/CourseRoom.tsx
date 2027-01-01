@@ -1,4 +1,5 @@
 import { useSearchParams, useParams, Link } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Clock, Lock, Timer, Trophy, ArrowLeft, BookOpenText, ClipboardCheck, ListChecks, Check, X, FileDown, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -79,28 +80,38 @@ export default function CourseRoom() {
           <GlassCard className="p-4">
             <p className="overline mb-3 px-1">Modul / Pertemuan</p>
             <ul className="space-y-1.5" data-testid="module-list">
-              {course.modules.map((m, i) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    onClick={() => setParams({ m: m.id })}
-                    data-testid={`module-item-${i}`}
-                    className={cn("flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150",
-                      active?.id === m.id ? "bg-primary text-primary-foreground shadow-md" : "hover:bg-white/60 dark:hover:bg-white/10")}
-                  >
-                    {m.completed ? <CheckCircle2 className={cn("mt-0.5 size-4.5 shrink-0", active?.id === m.id ? "text-amber-300" : "text-emerald-600 dark:text-emerald-400")} data-testid={`module-item-${i}-done`} />
-                      : <Circle className="mt-0.5 size-4.5 shrink-0 opacity-50" />}
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold leading-snug">{m.title}</span>
-                      <span className={cn("mt-0.5 flex items-center gap-2 text-[11px]", active?.id === m.id ? "text-primary-foreground/80" : "text-muted-foreground")}>
-                        <Clock className="size-3" /> {m.duration_minutes} mnt
-                        {m.quiz.length > 0 && <span>· Kuis</span>}
-                        {m.assignment && <span>· Tugas</span>}
+              {course.modules.map((m, i) => {
+                const isActive = active?.id === m.id;
+                return (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      onClick={() => setParams({ m: m.id })}
+                      data-testid={`module-item-${i}`}
+                      className={cn("relative flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150",
+                        isActive ? "text-primary-foreground shadow-md" : "hover:bg-white/60 dark:hover:bg-white/10")}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="course-module-active"
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 -z-10 rounded-xl bg-primary"
+                        />
+                      )}
+                      {m.completed ? <CheckCircle2 className={cn("mt-0.5 size-4.5 shrink-0", isActive ? "text-amber-300" : "text-emerald-600 dark:text-emerald-400")} data-testid={`module-item-${i}-done`} />
+                        : <Circle className="mt-0.5 size-4.5 shrink-0 opacity-50" />}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold leading-snug">{m.title}</span>
+                        <span className={cn("mt-0.5 flex items-center gap-2 text-[11px]", isActive ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                          <Clock className="size-3" /> {m.duration_minutes} mnt
+                          {m.quiz.length > 0 && <span>· Kuis</span>}
+                          {m.assignment && <span>· Tugas</span>}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </GlassCard>
 
@@ -134,7 +145,15 @@ export default function CourseRoom() {
         <div className="min-w-0 space-y-6">
           {course.certificate && <CertificateCard cert={course.certificate} />}
           {active ? (
-            <GlassCard className="p-4 sm:p-6" key={active.id}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={active.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <GlassCard className="p-4 sm:p-6">
               <VideoPlayer url={active.video_url} title={active.title} />
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -207,6 +226,8 @@ export default function CourseRoom() {
                 })()}
               </div>
             </GlassCard>
+              </motion.div>
+            </AnimatePresence>
           ) : <EmptyState title="Kursus belum memiliki modul" testId="course-no-modules" />}
         </div>
       </div>

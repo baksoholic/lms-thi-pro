@@ -1,5 +1,7 @@
+import { MotionConfig } from "motion/react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import AppShell from "@/components/layout/AppShell";
 import { useMe } from "@/hooks/useMe";
 import Login from "@/pages/Login";
@@ -40,8 +42,9 @@ function SuperAdminOnly({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <>
-      <Routes>
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/verify/:serial" element={<VerifyCertificate />} />
         <Route element={<AppShell />}>
@@ -66,6 +69,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
       <Toaster richColors position="top-right" />
-    </>
+      </TooltipProvider>
+    </MotionConfig>
   );
 }

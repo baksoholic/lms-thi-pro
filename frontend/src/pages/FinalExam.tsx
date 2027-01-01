@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Timer, AlertTriangle, Trophy, RotateCcw, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { GlassCard, Skeleton, btnGold, btnGhost, btnPrimary, EmptyState } from "@/components/common";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { CertificateCard } from "@/components/certificates/CertificateCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { errMsg } from "@/lib/format";
@@ -166,9 +167,31 @@ export default function FinalExam() {
         ))}
       </ol>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button type="button" className={btnPrimary} disabled={submitting} onClick={() => submitMutate(answers)} data-testid="final-submit-btn">
-          {submitting ? <><Loader2 className="size-4 animate-spin" /> Menilai…</> : "Kumpulkan Jawaban"}
-        </button>
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <button type="button" className={btnPrimary} disabled={submitting} data-testid="final-submit-btn">
+                {submitting ? <><Loader2 className="size-4 animate-spin" /> Menilai…</> : "Kumpulkan Jawaban"}
+              </button>
+            }
+          />
+          <AlertDialogContent data-testid="final-submit-confirm-dialog">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Kumpulkan Jawaban Tes?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Anda telah menjawab {answered} dari {attempt.questions.length} soal.
+                {answered < attempt.questions.length && ` Masih ada ${attempt.questions.length - answered} soal yang belum dijawab.`}
+                {" "}Setelah dikumpulkan, jawaban tidak dapat diubah lagi.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Periksa Lagi</AlertDialogCancel>
+              <AlertDialogAction onClick={() => submitMutate(answers)} data-testid="final-submit-confirm-btn">
+                Ya, Kumpulkan
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {answered < attempt.questions.length && <span className="text-xs text-muted-foreground">{attempt.questions.length - answered} soal belum dijawab</span>}
       </div>
     </div>
