@@ -121,7 +121,7 @@ export function OnlineUsersBar({ currentUser }: { currentUser: User }) {
       page_label: pageLabel,
       last_seen_at: new Date().toISOString(),
     }];
-    return [...list].sort((a, b) => {
+    return list.toSorted((a, b) => {
       if (a.user_id === currentUser.id) return -1;
       if (b.user_id === currentUser.id) return 1;
       return new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime();

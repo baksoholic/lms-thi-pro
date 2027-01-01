@@ -10,8 +10,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>THI Learning Ecosystem</title>
     <meta name="description" content="THI Learning Ecosystem — LMS internal guru &amp; pegawai YPI Tunas Harapan Ilahi: kursus pelatihan, video materi, tugas, kuis, tes kelulusan, dan sertifikat digital." />
+    <meta name="color-scheme" content="light dark" />
     <script>
-      try { if (localStorage.getItem("lms-thi-theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {}
+      try {
+        var t = localStorage.getItem("lms-thi-theme");
+        if (t === "dark" || t === "light") {
+          document.querySelector('meta[name="color-scheme"]').content = t;
+        }
+        if (t === "dark") document.documentElement.classList.add("dark");
+      } catch (e) {}
     </script>
   </head>
   <body>
